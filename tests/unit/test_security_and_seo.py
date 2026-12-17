@@ -115,6 +115,7 @@ def test_head_requests_and_crawl_hygiene():
     for path in (
         "/",
         "/cards",
+        "/periodic-table-ai",
         "/robots.txt",
         "/sitemap.xml",
         "/favicon.ico",
@@ -127,6 +128,7 @@ def test_head_requests_and_crawl_hygiene():
 
     for noindex_path in (
         "/api/prompts/",
+        "/api/v1/mcp/periodic-table-ai",
         "/health",
         "/openapi.json",
         "/does-not-exist-404",
@@ -148,6 +150,8 @@ def test_robots_sitemap_manifest_and_release_endpoints():
     assert sitemap.status_code == 200
     assert "https://ejesse.com/" in sitemap.text
     assert "https://ejesse.com/cards" in sitemap.text
+    assert "https://ejesse.com/periodic-table-ai" in sitemap.text
+    assert "<priority>0.85</priority>" in sitemap.text
     assert "<lastmod>" in sitemap.text
 
     manifest = client.get("/site.webmanifest")

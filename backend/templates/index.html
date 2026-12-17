@@ -194,6 +194,7 @@
           </p>
           <div class="hero-cta-row">
             <a href="#library" class="btn btn-primary">Explore {{ overview.prompt_count }} Prompts</a>
+            <a href="/periodic-table-ai" class="btn">AI Periodic Table</a>
             <a href="#quickstart" class="btn">API Quickstart</a>
             <a href="#consult" class="btn">Request Consultation</a>
           </div>
@@ -482,6 +483,14 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
 
           <article class="endpoint-card">
             <div class="endpoint-line">
+              <span class="method method-post">POST</span>
+              <span class="endpoint-path">/api/v1/mcp/periodic-table-ai</span>
+            </div>
+            <p class="endpoint-desc">AI Periodic Table (<code>03.GENAI / BIB-710.PT72</code>) <code>HH050</code> f-Block governance gate &amp; FastMCP dispatch (<code>DRY_RUN_VALIDATED</code> / HMAC-SHA256) plus <code>/synthesize/stream</code> via <code>google-genai</code>.</p>
+          </article>
+
+          <article class="endpoint-card">
+            <div class="endpoint-line">
               <span class="method">GET</span>
               <span class="endpoint-path">/health</span>
             </div>
@@ -528,6 +537,7 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
       <span>&copy; 2026 ejesse.com · Built by Jesse Campbell · Release v{{ release.version }} (MIT License)</span>
       <div class="footer-links">
         <a href="/cards">HustleHack 138-Card Database</a>
+        <a href="/periodic-table-ai">AI Periodic Table (03.GENAI / BIB-710.PT72)</a>
         <a href="https://prompts.ejesse.com" target="_blank" rel="noopener">Prompt Workbench</a>
         <a href="https://github.com/hockhocking/mpl-starter" target="_blank" rel="noopener">Open-Core Starter (MIT)</a>
         <a href="https://github.com/juicedUPDev/juicedUP-repo" target="_blank" rel="noopener">Source Repo</a>
