@@ -36,6 +36,8 @@ try:
         compute_catalog_sha256,
         evaluate_staged_stack,
         get_element_dossier,
+        propose_elements_for_goal,
+        synthesize_ai_compound,
     )
     from backend.routes.chat import (
         ALLOWED_MODELS,
@@ -56,6 +58,8 @@ except ImportError:
         compute_catalog_sha256,
         evaluate_staged_stack,
         get_element_dossier,
+        propose_elements_for_goal,
+        synthesize_ai_compound,
     )
     from routes.chat import (
         ALLOWED_MODELS,
@@ -539,4 +543,163 @@ async def dispatch_periodic_table_ai_mcp(payload: PeriodicTableDispatchRequest):
         "upstream_http_status": upstream_result["http_status"],
         "upstream_response": upstream_result.get("body", {}),
         "diagnostics": evaluation,
+    }
+
+
+MAX_SYNTHESIZED_COMPOUNDS = 64
+_COMPOUND_REGISTRY: Dict[str, Dict[str, Any]] = {}
+
+
+class CompoundSynthesizeRequest(BaseModel):
+    """Request payload to synthesize a brand-new Generative AI Compound from elements or a goal."""
+
+    goal: str = Field(
+        ...,
+        min_length=3,
+        max_length=600,
+        description="Natural-language description of the Generative AI compound to synthesize.",
+    )
+    elements: Optional[List[str]] = Field(
+        default=None,
+        max_length=17,
+        description="Optional explicit element symbols; omit to let GenAI auto-select optimal elements.",
+    )
+    hh050_cleared: bool = Field(
+        default=False,
+        description="Whether HH050 clearance is active for f-Block elements.",
+    )
+    model: str = Field(
+        default=DEFAULT_CHAT_MODEL,
+        description="Gemini 4 model to route compound synthesis through.",
+    )
+    custom_name: Optional[str] = Field(
+        default=None,
+        max_length=120,
+        description="Optional custom name for the synthesized Generative AI compound.",
+    )
+
+    @field_validator("model")
+    @classmethod
+    def validate_compound_model(cls, value: str) -> str:
+        cleaned = value.strip()
+        if cleaned not in ALLOWED_MODELS:
+            raise ValueError(
+                f"Model '{cleaned}' is not in the allowlist: {sorted(ALLOWED_MODELS)}"
+            )
+        return LEGACY_MODEL_ALIASES.get(cleaned, cleaned)
+
+
+def _store_compound(compound: Dict[str, Any]) -> None:
+    """Persist synthesized compound in bounded LIFO/FIFO in-memory lab registry."""
+    cid = compound["id"]
+    if (
+        cid not in _COMPOUND_REGISTRY
+        and len(_COMPOUND_REGISTRY) >= MAX_SYNTHESIZED_COMPOUNDS
+    ):
+        oldest = next(iter(_COMPOUND_REGISTRY))
+        _COMPOUND_REGISTRY.pop(oldest, None)
+    _COMPOUND_REGISTRY[cid] = compound
+
+
+def _run_live_genai_compound_invention(
+    gemini_key: str,
+    model_name: str,
+    compound: Dict[str, Any],
+) -> Optional[Dict[str, Any]]:
+    """Ask google-genai to invent a novel compound name, emergent thesis, and rationale."""
+    if genai is None or genai_types is None:
+        return None
+    client = genai.Client(api_key=gemini_key)
+    prompt = (
+        "You are an AI Periodic Table Chemist (03.GENAI / BIB-710.PT72). "
+        f"Given elements {compound['elements']} ({compound['molecular_formula']}) for goal "
+        f"'{compound['goal']}', return JSON with keys: "
+        '"name" (short evocative compound name), '
+        '"emergent_thesis" (2-sentence explanation of the emergent AI behavior), '
+        'and "novel_capabilities" (array of 3 concise capability strings).'
+    )
+    resp = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+        config=genai_types.GenerateContentConfig(
+            response_mime_type="application/json",
+            temperature=0.35,
+        ),
+    )
+    raw = str(getattr(resp, "text", "") or "").strip()
+    if not raw:
+        return None
+    parsed = json.loads(raw)
+    return parsed if isinstance(parsed, dict) else None
+
+
+@router.get("/periodic-table-ai/compounds")
+async def list_synthesized_compounds() -> Dict[str, Any]:
+    """List newly synthesized Generative AI Compounds in the Lab Registry."""
+    items = list(reversed(_COMPOUND_REGISTRY.values()))
+    return {
+        "total": len(items),
+        "max_capacity": MAX_SYNTHESIZED_COMPOUNDS,
+        "compounds": items,
+    }
+
+
+@router.post("/periodic-table-ai/compounds/synthesize")
+async def synthesize_new_ai_compound(
+    request: Request,
+    payload: CompoundSynthesizeRequest,
+):
+    """Auto-select or combine Periodic Table elements into a new Generative AI Compound."""
+    _enforce_rate_limit(request)
+    _enforce_chat_auth(request)
+
+    goal = payload.goal.strip()
+    auto_selected = not payload.elements
+    chosen_elements = (
+        list(payload.elements)
+        if payload.elements
+        else propose_elements_for_goal(goal, hh050_cleared=payload.hh050_cleared)
+    )
+
+    blocked_resp, _ = _validate_and_evaluate(chosen_elements, payload.hh050_cleared)
+    if blocked_resp is not None:
+        return blocked_resp
+
+    compound = synthesize_ai_compound(
+        symbols=chosen_elements,
+        hh050_cleared=payload.hh050_cleared,
+        goal=goal,
+        model_name=payload.model,
+        custom_name=payload.custom_name,
+    )
+    compound["auto_selected_elements"] = auto_selected
+    compound["synthesized_at"] = datetime.now(timezone.utc).isoformat()
+    compound["synthesis_mode"] = "reference_chemistry"
+
+    gemini_key = _get_gemini_api_key()
+    if gemini_key:
+        try:
+            enrichment = await asyncio.to_thread(
+                _run_live_genai_compound_invention,
+                gemini_key,
+                payload.model,
+                compound,
+            )
+            if enrichment:
+                if not payload.custom_name and enrichment.get("name"):
+                    compound["name"] = str(enrichment["name"])[:120]
+                if enrichment.get("emergent_thesis"):
+                    compound["emergent_thesis"] = str(enrichment["emergent_thesis"])
+                if isinstance(enrichment.get("novel_capabilities"), list):
+                    compound["emergent_properties"] = [
+                        str(x) for x in enrichment["novel_capabilities"][:5]
+                    ]
+                compound["synthesis_mode"] = "live_genai"
+        except Exception as exc:
+            logger.warning("Live GenAI compound invention fallback: %s", exc)
+
+    _store_compound(compound)
+    return {
+        "status": "COMPOUND_SYNTHESIZED",
+        "compound": compound,
     }

@@ -218,8 +218,11 @@
             <span class="hh050-pill" id="hh050-pill-label">HH050 Gate: LOCKED</span>
           </label>
           <button id="clear-stack-btn" type="button" class="btn btn-sm">Clear</button>
-          <button id="synthesize-genai-btn" type="button" class="btn btn-primary btn-sm">
-            Synthesize with GenAI
+          <button id="synthesize-compound-btn" type="button" class="btn btn-primary btn-sm">
+            Synthesize AI Compound
+          </button>
+          <button id="synthesize-genai-btn" type="button" class="btn btn-sm">
+            Stream Blueprint
           </button>
           <button id="dispatch-fastmcp-btn" type="button" class="btn btn-sm">
             Dispatch FastMCP
@@ -231,21 +234,21 @@
 
       <div class="dock-body">
         <div class="staged-chips-wrap">
-          <div class="panel-label">Staged Compound Formula</div>
+          <div class="panel-label">Staged Elements (leave empty to auto-select by goal)</div>
           <div id="staged-chips" class="staged-chips">
-            <span class="empty-hint">Click any element in the 4×5 matrix or pick a Compound Preset above.</span>
+            <span class="empty-hint">Click elements below or leave empty &amp; click Synthesize AI Compound.</span>
           </div>
         </div>
 
         <div class="intent-wrap">
-          <label for="stack-intent-input" class="panel-label">Use Case / Synthesis Goal</label>
+          <label for="stack-intent-input" class="panel-label">Goal / Compound Objective</label>
           <input
             id="stack-intent-input"
             type="text"
             class="text-input"
             value="Enterprise citation-locked RAG and autonomous agent workflow"
             maxlength="600"
-            placeholder="Describe what you want to build with this AI compound..."
+            placeholder="Describe any AI system to synthesize a new compound..."
           />
         </div>
 
@@ -263,10 +266,40 @@
 
       <div id="diagnostics-panel" class="diagnostics-panel hidden" aria-live="polite"></div>
 
+      <!-- Newly Synthesized Generative AI Compound Card -->
+      <div id="compound-card-wrap" class="dispatch-result-wrap hidden" aria-live="polite">
+        <div class="dispatch-result-header">
+          <div>
+            <span class="panel-label">Synthesized Generative AI Compound</span>
+            <h3 id="compound-name-heading" class="compound-title">Compound</h3>
+          </div>
+          <div class="output-actions">
+            <button id="auto-stabilize-btn" type="button" class="btn btn-sm hidden">Auto-Stabilize Compound</button>
+            <span id="compound-verdict-badge" class="status-badge">APPROVED</span>
+          </div>
+        </div>
+        <div id="compound-metrics-grid" class="compound-metrics-grid"></div>
+        <div id="compound-emergent-list" class="emergent-list"></div>
+        <div class="sdk-tabs-bar">
+          <div class="output-actions">
+            <button id="tab-python-sdk" type="button" class="btn btn-sm btn-primary">Python (google-genai)</button>
+            <button id="tab-ts-sdk" type="button" class="btn btn-sm">TypeScript (Vercel AI SDK)</button>
+          </div>
+          <button id="copy-compound-sdk-btn" type="button" class="btn btn-sm">Copy Code</button>
+        </div>
+        <pre id="compound-sdk-code" class="code-output"></pre>
+      </div>
+
+      <!-- Synthesized Compounds Lab Shelf -->
+      <div id="compound-shelf-wrap" class="dispatch-result-wrap hidden">
+        <div class="panel-label">Compound Lab Registry (Recently Synthesized)</div>
+        <div id="compound-shelf" class="presets-row"></div>
+      </div>
+
       <!-- Streaming GenAI Blueprint Output -->
       <div id="genai-output-wrap" class="dispatch-result-wrap hidden">
         <div class="dispatch-result-header">
-          <span class="panel-label">Google GenAI Synthesized Blueprint</span>
+          <span class="panel-label">Google GenAI Streamed Blueprint</span>
           <div class="output-actions">
             <button id="copy-starter-code-btn" type="button" class="btn btn-sm hidden">Copy Python SDK Code</button>
             <span id="genai-status-badge" class="status-badge">STREAMING</span>

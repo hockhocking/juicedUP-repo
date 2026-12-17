@@ -243,3 +243,88 @@ def test_live_upstream_dispatch_with_hmac(monkeypatch):
     assert body["hmac_signed"] is True
     assert captured["url"] == "https://mcp.example.invalid/dispatch"
     assert captured["signature"].startswith("sha256=")
+
+
+def test_auto_synthesize_new_ai_compound_from_goal(monkeypatch):
+    reset_rate_limiter()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_API_KEY", raising=False)
+
+    res = client.post(
+        "/api/v1/mcp/periodic-table-ai/compounds/synthesize",
+        json={
+            "goal": "Autonomous multi-agent RAG compliance auditor with red team guardrails",
+            "hh050_cleared": True,
+            "model": "gemini-4-neon",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "COMPOUND_SYNTHESIZED"
+    cmp = body["compound"]
+    assert cmp["auto_selected_elements"] is True
+    assert cmp["registry_id"] == "03.PROMPT-SYS-310"
+    assert cmp["ga01_verdict"] == "APPROVED"
+    assert {"PR", "RG", "GR", "RT", "IN"} <= set(cmp["elements"])
+    assert 0 <= cmp["synergy_bps"] <= 10000
+    tm = cmp["trinity_mosaic"]
+    assert 1 <= tm["C"] <= 10 and 1 <= tm["A"] <= 10 and 1 <= tm["P"] <= 10
+    assert tm["total"] <= 24
+    assert "from google import genai" in cmp["sdk_snippets"]["python_google_genai"]
+    assert 'from "ai"' in cmp["sdk_snippets"]["typescript_vercel_ai_sdk"]
+
+    # Compound appears in Lab Registry
+    shelf = client.get("/api/v1/mcp/periodic-table-ai/compounds")
+    assert shelf.status_code == 200
+    assert any(c["id"] == cmp["id"] for c in shelf.json()["compounds"])
+
+
+def test_compound_ga01_block_and_live_genai_invention(monkeypatch):
+    reset_rate_limiter()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_API_KEY", raising=False)
+
+    # Unguarded AG triggers GA-01 BLOCK and suggests GR + RT
+    unsafe = client.post(
+        "/api/v1/mcp/periodic-table-ai/compounds/synthesize",
+        json={
+            "goal": "Fast autonomous worker",
+            "elements": ["PR", "FC", "AG"],
+            "hh050_cleared": False,
+        },
+    )
+    assert unsafe.status_code == 200
+    u_cmp = unsafe.json()["compound"]
+    assert u_cmp["ga01_verdict"] == "GA-01 BLOCK"
+    assert "GR" in u_cmp["recommended_additions"]
+    assert "RT" in u_cmp["recommended_additions"]
+
+    # Mocked live google-genai compound invention
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("CHAT_API_KEY", "test-chat-secret")
+    with patch(
+        "backend.routes.periodic_table_ai._run_live_genai_compound_invention",
+        return_value={
+            "name": "Aegis Citation Synthesizer",
+            "emergent_thesis": "Combines hybrid RRF retrieval with triple-lock governance.",
+            "novel_capabilities": [
+                "Zero-hallucination citations",
+                "Inline jailbreak shield",
+            ],
+        },
+    ):
+        live = client.post(
+            "/api/v1/mcp/periodic-table-ai/compounds/synthesize",
+            headers={"Authorization": "Bearer test-chat-secret"},
+            json={
+                "goal": "Enterprise legal knowledge engine",
+                "elements": ["PR", "RG", "GR", "IN"],
+                "hh050_cleared": True,
+                "model": "gemini-4-carbon",
+            },
+        )
+    assert live.status_code == 200
+    l_cmp = live.json()["compound"]
+    assert l_cmp["synthesis_mode"] == "live_genai"
+    assert l_cmp["name"] == "Aegis Citation Synthesizer"
+    assert "Zero-hallucination citations" in l_cmp["emergent_properties"]

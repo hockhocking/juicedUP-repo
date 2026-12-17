@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Sequence
 CATALOG_METADATA: Dict[str, Any] = {
     "call_number": "03.GENAI / BIB-710.PT72",
     "blueprint_id": "01.ECO-PTH-003",
-    "registry_id": "03.PROMPT-SYS-280",
+    "registry_id": "03.PROMPT-SYS-310",
     "release_version": "2026.4.0-APEX",
     "framework_source": "Martin Keen (IBM Technology) — The AI Periodic Table (4 Rows x 5 Families)",
     "council_precedence": [
@@ -888,4 +888,246 @@ def build_reference_genai_blueprint(
         "skill_stack_plan": evaluation["skill_stack_plan"],
         "governance_checklist": checklist,
         "genai_starter_code": starter_code,
+    }
+
+
+_GOAL_ELEMENT_TRIGGERS: List[tuple[tuple[str, ...], List[str]]] = [
+    (
+        ("rag", "search", "knowledge", "document", "vault", "citation", "pdf"),
+        ["EM", "VX", "RG"],
+    ),
+    (
+        ("agent", "autonomous", "workflow", "tool", "mcp", "api", "automate"),
+        ["FC", "FW", "AG"],
+    ),
+    (("swarm", "multi-agent", "council", "team", "orchestrat"), ["FW", "MA"]),
+    (("vision", "image", "audio", "video", "voice", "multimodal", "media"), ["M"]),
+    (("fast", "edge", "latency", "cheap", "classifier", "router"), ["SM"]),
+    (
+        ("fine-tune", "finetune", "lora", "train", "adapter", "custom model"),
+        ["FT", "SY"],
+    ),
+    (("synthetic", "dataset", "eval", "benchmark"), ["SY"]),
+    (
+        ("reason", "think", "math", "proof", "audit", "deep", "legal", "finance"),
+        ["TH", "IN"],
+    ),
+    (
+        ("safe", "guard", "security", "compliance", "red team", "jailbreak", "pii"),
+        ["GR", "RT"],
+    ),
+]
+
+_EMERGENT_COMPOUND_RULES: List[tuple[frozenset[str], str]] = [
+    (frozenset({"EM", "VX", "RG"}), "Sub-50ms Hybrid Sparse-Dense RRF Grounding"),
+    (
+        frozenset({"RG", "IN"}),
+        "Citation-Locked Provenance & Zero-Hallucination Audit Trail",
+    ),
+    (frozenset({"FC", "FW", "AG"}), "Deterministic Acyclic Tool-Calling Agent Loop"),
+    (
+        frozenset({"AG", "GR", "RT"}),
+        "GA-01 Guarded Autonomous Execution with Adversarial Resilience",
+    ),
+    (frozenset({"MA", "TH"}), "Council-Verified Deep Reasoning Multi-Agent Swarm"),
+    (
+        frozenset({"GR", "RT", "IN"}),
+        "ISO/IEC 42001 Triple-Lock Governance & Interpretability Slab",
+    ),
+    (frozenset({"PR", "FC", "SM"}), "High-Throughput Low-Latency Edge Intent Router"),
+    (frozenset({"FT", "SY"}), "Rubric-Filtered Domain Weight Specialization Pipeline"),
+    (
+        frozenset({"M", "FC"}),
+        "Cross-Modal Action Synthesis (Vision/Audio-to-Tool Binding)",
+    ),
+]
+
+
+def propose_elements_for_goal(goal: str, hh050_cleared: bool = False) -> List[str]:
+    """Select an optimal set of Periodic Table elements for a natural-language goal."""
+    text = str(goal or "").lower()
+    selected: List[str] = ["PR"]
+    for keywords, symbols in _GOAL_ELEMENT_TRIGGERS:
+        if any(kw in text for kw in keywords):
+            for sym in symbols:
+                if sym not in selected:
+                    selected.append(sym)
+
+    if len(selected) == 1:
+        selected.extend(["LG", "FC", "FW"])
+
+    # Auto-pair G4 safeguards whenever HH050 is cleared and agents/RAG are selected
+    if hh050_cleared:
+        if ("AG" in selected or "MA" in selected) and "GR" not in selected:
+            selected.append("GR")
+        if ("AG" in selected or "MA" in selected) and "RT" not in selected:
+            selected.append("RT")
+        if "RG" in selected and "IN" not in selected:
+            selected.append("IN")
+    else:
+        selected = [s for s in selected if not ELEMENTS_BY_SYMBOL[s]["requires_hh050"]]
+
+    return selected
+
+
+def compute_trinity_mosaic(staged: Sequence[Dict[str, Any]]) -> Dict[str, int]:
+    """Compute bounded HustleHack Trinity Mosaic scores (1 <= C, A, P <= 10; C + A + P <= 24)."""
+    c_raw = 2 + sum(2 for el in staged if el["family"] in {"G1", "G3"})
+    a_raw = 2 + sum(2 for el in staged if el["family"] in {"G2", "G5"})
+    p_raw = 1 + sum(3 for el in staged if el["family"] == "G4")
+
+    clarity = max(1, min(10, c_raw))
+    autonomy = max(1, min(10, a_raw))
+    protection = max(1, min(10, p_raw))
+
+    while clarity + autonomy + protection > 24:
+        if clarity >= autonomy and clarity >= protection and clarity > 1:
+            clarity -= 1
+        elif autonomy >= protection and autonomy > 1:
+            autonomy -= 1
+        elif protection > 1:
+            protection -= 1
+        else:
+            break
+
+    return {
+        "C": clarity,
+        "A": autonomy,
+        "P": protection,
+        "total": clarity + autonomy + protection,
+        "max_bound": 24,
+    }
+
+
+def derive_emergent_properties(symbol_set: set[str]) -> List[str]:
+    """Return emergent capabilities unlocked by combining the staged AI elements."""
+    props = [desc for req, desc in _EMERGENT_COMPOUND_RULES if req.issubset(symbol_set)]
+    if not props:
+        props.append(
+            "Composable Primitive Reaction (add G3/G4 elements for higher-order emergence)"
+        )
+    return props
+
+
+def _compute_recommended_additions(symbol_set: set[str]) -> List[str]:
+    """Suggest missing elements to stabilize an unguarded or incomplete AI compound."""
+    recs: List[str] = []
+    if ("AG" in symbol_set or "MA" in symbol_set) and "GR" not in symbol_set:
+        recs.append("GR")
+    if ("AG" in symbol_set or "MA" in symbol_set) and "RT" not in symbol_set:
+        recs.append("RT")
+    if "RG" in symbol_set and "IN" not in symbol_set:
+        recs.append("IN")
+    if "RG" in symbol_set and "GR" not in symbol_set and "GR" not in recs:
+        recs.append("GR")
+    if symbol_set and not ({"GR", "RT", "IN"} & symbol_set) and "GR" not in recs:
+        recs.append("GR")
+    return recs
+
+
+def _infer_compound_name(symbol_set: set[str]) -> str:
+    """Derive a descriptive Generative AI Compound name from constituent elements."""
+    if {"MA", "TH", "GR", "RT"}.issubset(symbol_set):
+        return "Apex Sovereign Reasoning Swarm"
+    if {"AG", "GR", "RT"}.issubset(symbol_set):
+        return "GA-01 Guarded Autonomous Compound"
+    if {"RG", "GR", "IN"}.issubset(symbol_set):
+        return "Citation-Locked Hybrid RAG Vault"
+    if {"AG"}.issubset(symbol_set) or {"MA"}.issubset(symbol_set):
+        return "Volatile Autonomous Agent Compound"
+    if {"RG"}.issubset(symbol_set):
+        return "Hybrid Retrieval-Augmented Compound"
+    if {"PR", "FC", "SM"}.issubset(symbol_set):
+        return "Low-Latency Edge Router Compound"
+    if {"M"}.issubset(symbol_set):
+        return "Multimodal Synthesis Compound"
+    return "Custom Generative AI Compound"
+
+
+def build_vercel_ai_sdk_snippet(
+    symbols: Sequence[str],
+    compound_name: str,
+    goal: str,
+) -> str:
+    """Generate a TypeScript Vercel AI SDK (ai + AI Gateway) starter snippet."""
+    formula = " + ".join(symbols)
+    return (
+        'import { generateText } from "ai";\n\n'
+        f"// Synthesized AI Compound: {compound_name} ({formula})\n"
+        "// Requires AI_GATEWAY_API_KEY (or Vercel OIDC) in environment\n"
+        "const { text } = await generateText({\n"
+        '  model: "google/gemini-2.5-flash",\n'
+        f'  system: "{CATALOG_METADATA["call_number"]} · Compound: {compound_name} [{formula}]",\n'
+        f'  prompt: "{goal}",\n'
+        "});\n"
+        "console.log(text);\n"
+    )
+
+
+def synthesize_ai_compound(
+    symbols: Sequence[str],
+    hh050_cleared: bool,
+    goal: str,
+    model_name: str,
+    custom_name: str | None = None,
+) -> Dict[str, Any]:
+    """Synthesize a complete Generative AI Compound with chemistry, governance, and dual-SDK code."""
+    evaluation = evaluate_staged_stack(symbols=symbols, hh050_cleared=hh050_cleared)
+    staged = evaluation["staged_elements"]
+    norm = evaluation["staged_symbols"]
+    symbol_set = set(norm)
+
+    molecular_mass = round(sum(float(el["atomic_mass"]) for el in staged), 2)
+    molecular_formula = "·".join(f"{s}₁" for s in norm)
+    bond_bonus = min(4000, len(evaluation["active_bonds"]) * 800)
+    g4_bonus = 2500 if ({"GR", "RT", "IN"} & symbol_set) else 0
+    row_diversity = len({el["row"] for el in staged}) * 875
+    synergy_bps = min(10000, bond_bonus + g4_bonus + row_diversity)
+
+    trinity = compute_trinity_mosaic(staged)
+    emergent = derive_emergent_properties(symbol_set)
+    recommended_additions = _compute_recommended_additions(symbol_set)
+
+    unguarded_agent = ("AG" in symbol_set or "MA" in symbol_set) and not (
+        "GR" in symbol_set and "RT" in symbol_set
+    )
+    if evaluation["blocked"] or unguarded_agent:
+        ga01_verdict = "GA-01 BLOCK"
+    elif {"GR", "RT", "IN"} & symbol_set:
+        ga01_verdict = "APPROVED"
+    else:
+        ga01_verdict = "TIER_2_SANDBOX"
+
+    compound_name = (custom_name or "").strip() or _infer_compound_name(symbol_set)
+    compound_digest = hashlib.sha256(
+        f"{molecular_formula}|{goal}|{model_name}".encode("utf-8")
+    ).hexdigest()[:12]
+    compound_id = f"cmp_{compound_digest}"
+
+    blueprint = build_reference_genai_blueprint(evaluation, goal, model_name)
+    ai_sdk_ts = build_vercel_ai_sdk_snippet(norm, compound_name, goal)
+
+    return {
+        "id": compound_id,
+        "name": compound_name,
+        "call_number": CATALOG_METADATA["call_number"],
+        "registry_id": CATALOG_METADATA["registry_id"],
+        "molecular_formula": molecular_formula,
+        "reaction_formula": evaluation["reaction_formula"],
+        "molecular_mass": molecular_mass,
+        "synergy_bps": synergy_bps,
+        "trinity_mosaic": trinity,
+        "ga01_verdict": ga01_verdict,
+        "elements": norm,
+        "active_bonds": evaluation["active_bonds"],
+        "emergent_properties": emergent,
+        "recommended_additions": recommended_additions,
+        "goal": goal,
+        "model": model_name,
+        "diagnostics": evaluation,
+        "blueprint": blueprint,
+        "sdk_snippets": {
+            "python_google_genai": blueprint["genai_starter_code"],
+            "typescript_vercel_ai_sdk": ai_sdk_ts,
+        },
     }

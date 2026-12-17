@@ -5,12 +5,16 @@
 
   const API_URL = "/api/v1/mcp/periodic-table-ai";
   const STREAM_URL = "/api/v1/mcp/periodic-table-ai/synthesize/stream";
+  const COMPOUNDS_URL = "/api/v1/mcp/periodic-table-ai/compounds";
+  const COMPOUND_SYNTH_URL = "/api/v1/mcp/periodic-table-ai/compounds/synthesize";
   const state = {
     elementsBySymbol: {},
     staged: [],
     hh050Cleared: false,
     activeSymbol: null,
     lastStarterCode: "",
+    activeCompound: null,
+    activeSdkTab: "python",
   };
 
   const els = {
@@ -23,11 +27,24 @@
     stagedChips: document.getElementById("staged-chips"),
     gateAlert: document.getElementById("gate-alert"),
     clearBtn: document.getElementById("clear-stack-btn"),
+    synthesizeCompoundBtn: document.getElementById("synthesize-compound-btn"),
     synthesizeBtn: document.getElementById("synthesize-genai-btn"),
     dispatchBtn: document.getElementById("dispatch-fastmcp-btn"),
     intentInput: document.getElementById("stack-intent-input"),
     modelSelect: document.getElementById("genai-model-select"),
     diagnosticsPanel: document.getElementById("diagnostics-panel"),
+    compoundWrap: document.getElementById("compound-card-wrap"),
+    compoundTitle: document.getElementById("compound-name-heading"),
+    compoundVerdict: document.getElementById("compound-verdict-badge"),
+    compoundMetrics: document.getElementById("compound-metrics-grid"),
+    compoundEmergent: document.getElementById("compound-emergent-list"),
+    compoundSdkCode: document.getElementById("compound-sdk-code"),
+    autoStabilizeBtn: document.getElementById("auto-stabilize-btn"),
+    tabPythonSdk: document.getElementById("tab-python-sdk"),
+    tabTsSdk: document.getElementById("tab-ts-sdk"),
+    copyCompoundSdkBtn: document.getElementById("copy-compound-sdk-btn"),
+    compoundShelfWrap: document.getElementById("compound-shelf-wrap"),
+    compoundShelf: document.getElementById("compound-shelf"),
     genaiWrap: document.getElementById("genai-output-wrap"),
     genaiBadge: document.getElementById("genai-status-badge"),
     genaiNarrative: document.getElementById("genai-narrative-output"),
@@ -428,6 +445,155 @@
     }
   }
 
+  function renderCompoundSdkCode() {
+    if (!state.activeCompound || !els.compoundSdkCode) return;
+    const snippets = state.activeCompound.sdk_snippets || {};
+    const isTs = state.activeSdkTab === "ts";
+    els.compoundSdkCode.textContent = isTs
+      ? snippets.typescript_vercel_ai_sdk || ""
+      : snippets.python_google_genai || "";
+    if (els.tabPythonSdk) els.tabPythonSdk.classList.toggle("btn-primary", !isTs);
+    if (els.tabTsSdk) els.tabTsSdk.classList.toggle("btn-primary", isTs);
+  }
+
+  function renderCompoundCard(compound) {
+    state.activeCompound = compound;
+    if (!els.compoundWrap) return;
+    els.compoundWrap.classList.remove("hidden");
+    els.compoundTitle.textContent = `${compound.name} (${compound.molecular_formula})`;
+
+    const verdict = compound.ga01_verdict || "APPROVED";
+    els.compoundVerdict.textContent = `${verdict} · ${String(compound.synthesis_mode || "").toUpperCase()}`;
+    els.compoundVerdict.classList.toggle("ok", verdict === "APPROVED");
+    els.compoundVerdict.classList.toggle("error", verdict === "GA-01 BLOCK");
+
+    const tm = compound.trinity_mosaic || { C: 0, A: 0, P: 0, total: 0, max_bound: 24 };
+    const metrics = [
+      ["Molecular Mass", `${compound.molecular_mass} u`],
+      ["Synergy Stability", `${compound.synergy_bps} bps`],
+      ["Trinity Mosaic", `C:${tm.C} A:${tm.A} P:${tm.P} (${tm.total}/${tm.max_bound})`],
+      ["Active Bonds", `${(compound.active_bonds || []).length} bonds`],
+    ];
+    els.compoundMetrics.innerHTML = metrics
+      .map(
+        ([k, v]) =>
+          `<div class="compound-metric"><div class="compound-metric-label">${escapeHtml(k)}</div><div class="compound-metric-value">${escapeHtml(v)}</div></div>`
+      )
+      .join("");
+
+    const emergent = compound.emergent_properties || [];
+    els.compoundEmergent.innerHTML = emergent
+      .map((prop) => `<span class="emergent-pill">${escapeHtml(prop)}</span>`)
+      .join("");
+
+    const recs = compound.recommended_additions || [];
+    if (els.autoStabilizeBtn) {
+      if (recs.length && verdict !== "APPROVED") {
+        els.autoStabilizeBtn.textContent = `Auto-Stabilize (+${recs.join(", ")})`;
+        els.autoStabilizeBtn.classList.remove("hidden");
+      } else {
+        els.autoStabilizeBtn.classList.add("hidden");
+      }
+    }
+
+    renderCompoundSdkCode();
+  }
+
+  async function loadCompoundShelf() {
+    if (!els.compoundShelfWrap || !els.compoundShelf) return;
+    try {
+      const res = await fetch(COMPOUNDS_URL);
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.compounds || [];
+      if (!list.length) {
+        els.compoundShelfWrap.classList.add("hidden");
+        return;
+      }
+      els.compoundShelfWrap.classList.remove("hidden");
+      els.compoundShelf.innerHTML = "";
+      list.slice(0, 8).forEach((cmp) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-btn";
+        btn.innerHTML = `<span class="preset-name">${escapeHtml(cmp.name)}</span><span class="preset-formula mono">${escapeHtml(cmp.molecular_formula)} · ${cmp.synergy_bps} bps</span>`;
+        btn.addEventListener("click", () => {
+          const needsHh050 = (cmp.elements || []).some(
+            (s) => state.elementsBySymbol[s] && state.elementsBySymbol[s].requires_hh050
+          );
+          if (needsHh050 && !state.hh050Cleared) {
+            state.hh050Cleared = true;
+            updateHh050Ui();
+          }
+          state.staged = [...(cmp.elements || [])];
+          if (els.intentInput && cmp.goal) els.intentInput.value = cmp.goal;
+          if (state.staged.length) renderInspector(state.staged[0]);
+          renderStaged();
+          renderCompoundCard(cmp);
+        });
+        els.compoundShelf.appendChild(btn);
+      });
+    } catch (_) {}
+  }
+
+  async function synthesizeNewCompound(overrideElements) {
+    const goal =
+      (els.intentInput && els.intentInput.value.trim()) ||
+      "Enterprise citation-locked RAG and autonomous agent workflow";
+    const elementsToSend = Array.isArray(overrideElements)
+      ? overrideElements
+      : state.staged.length
+        ? state.staged
+        : null;
+
+    showGateAlert("");
+    if (els.synthesizeCompoundBtn) els.synthesizeCompoundBtn.disabled = true;
+    try {
+      const res = await fetch(COMPOUND_SYNTH_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          goal,
+          elements: elementsToSend,
+          hh050_cleared: state.hh050Cleared,
+          model: (els.modelSelect && els.modelSelect.value) || "gemini-4-carbon",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showGateAlert(data.message || `Synthesis failed (HTTP ${res.status})`);
+        return;
+      }
+      const compound = data.compound;
+      if (compound) {
+        state.staged = [...(compound.elements || [])];
+        if (state.staged.length) renderInspector(state.staged[0]);
+        renderStaged();
+        renderCompoundCard(compound);
+        loadCompoundShelf();
+      }
+    } catch (err) {
+      showGateAlert(`Compound synthesis error: ${err.message || err}`);
+    } finally {
+      if (els.synthesizeCompoundBtn) els.synthesizeCompoundBtn.disabled = false;
+    }
+  }
+
+  function autoStabilizeCompound() {
+    if (!state.activeCompound) return;
+    const recs = state.activeCompound.recommended_additions || [];
+    if (!recs.length) return;
+    const merged = Array.from(new Set([...state.staged, ...recs]));
+    const needsHh050 = merged.some(
+      (s) => state.elementsBySymbol[s] && state.elementsBySymbol[s].requires_hh050
+    );
+    if (needsHh050 && !state.hh050Cleared) {
+      state.hh050Cleared = true;
+      updateHh050Ui();
+    }
+    synthesizeNewCompound(merged);
+  }
+
   function installDialogLightDismissFallback() {
     if ("closedBy" in HTMLDialogElement.prototype) return;
     const outside = (e, dialog) => {
@@ -461,10 +627,43 @@
     if (els.clearBtn) {
       els.clearBtn.addEventListener("click", () => {
         state.staged = [];
+        state.activeCompound = null;
         showGateAlert("");
+        if (els.compoundWrap) els.compoundWrap.classList.add("hidden");
         if (els.dispatchWrap) els.dispatchWrap.classList.add("hidden");
         if (els.genaiWrap) els.genaiWrap.classList.add("hidden");
         renderStaged();
+      });
+    }
+
+    if (els.synthesizeCompoundBtn) {
+      els.synthesizeCompoundBtn.addEventListener("click", () => synthesizeNewCompound());
+    }
+    if (els.autoStabilizeBtn) {
+      els.autoStabilizeBtn.addEventListener("click", autoStabilizeCompound);
+    }
+    if (els.tabPythonSdk) {
+      els.tabPythonSdk.addEventListener("click", () => {
+        state.activeSdkTab = "python";
+        renderCompoundSdkCode();
+      });
+    }
+    if (els.tabTsSdk) {
+      els.tabTsSdk.addEventListener("click", () => {
+        state.activeSdkTab = "ts";
+        renderCompoundSdkCode();
+      });
+    }
+    if (els.copyCompoundSdkBtn) {
+      els.copyCompoundSdkBtn.addEventListener("click", async () => {
+        if (!els.compoundSdkCode || !els.compoundSdkCode.textContent) return;
+        try {
+          await navigator.clipboard.writeText(els.compoundSdkCode.textContent);
+          els.copyCompoundSdkBtn.textContent = "Copied!";
+          setTimeout(() => {
+            els.copyCompoundSdkBtn.textContent = "Copy Code";
+          }, 1500);
+        } catch (_) {}
       });
     }
 
@@ -512,6 +711,7 @@
 
     updateHh050Ui();
     renderStaged();
+    loadCompoundShelf();
   }
 
   init();
