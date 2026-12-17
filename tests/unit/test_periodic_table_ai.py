@@ -1,4 +1,4 @@
-"""Unit tests for /periodic-table-ai, sitemap registration, HH050 gate, and FastMCP dispatch."""
+"""Unit tests for /periodic-table-ai, GenAI synthesis, element dossiers, HH050 gate, and FastMCP."""
 
 import json
 import re
@@ -15,6 +15,7 @@ for path in (str(repo_root), str(backend_path)):
         sys.path.insert(0, path)
 
 from backend.app import app  # noqa: E402
+from backend.routes.chat import reset_rate_limiter  # noqa: E402
 
 client = TestClient(app)
 
@@ -43,7 +44,9 @@ def test_periodic_table_ai_page_ssr_and_seo():
     )
     assert "03.GENAI / BIB-710.PT72" in html
     assert "<search " in html
+    assert 'id="element-dossier-dialog"' in html
     assert html.count('class="pt-tile ') == 17
+    assert html.count('class="preset-btn"') == 4
 
     ld = _extract_json_ld(html)
     graph = {node["@type"]: node for node in ld["@graph"]}
@@ -69,7 +72,7 @@ def test_sitemap_and_primary_nav_registration():
         assert 'href="/periodic-table-ai"' in res.text
 
 
-def test_fastmcp_catalog_get_endpoint():
+def test_fastmcp_catalog_and_element_dossier_endpoints():
     res = client.get("/api/v1/mcp/periodic-table-ai")
     assert res.status_code == 200
     body = res.json()
@@ -77,11 +80,22 @@ def test_fastmcp_catalog_get_endpoint():
     assert len(body["elements"]) == 17
     assert len(body["rows"]) == 4
     assert len(body["families"]) == 5
+    assert len(body["reaction_presets"]) == 4
+    assert body["genai"]["sdk"] == "google-genai"
     assert len(body["catalog_sha256"]) == 64
+
+    dossier = client.get("/api/v1/mcp/periodic-table-ai/elements/RG")
+    assert dossier.status_code == 200
+    d_body = dossier.json()
+    assert d_body["element"]["symbol"] == "RG"
+    assert len(d_body["bonded_elements"]) >= 3
+    assert any(p["id"] == "rag-safe" for p in d_body["compatible_presets"])
+
+    missing = client.get("/api/v1/mcp/periodic-table-ai/elements/ZZ")
+    assert missing.status_code == 404
 
 
 def test_hh050_f_block_gate_locked_vs_cleared():
-    # Locked HH050 must block f-Block element (GR)
     locked = client.post(
         "/api/v1/mcp/periodic-table-ai",
         json={
@@ -96,7 +110,6 @@ def test_hh050_f_block_gate_locked_vs_cleared():
     assert locked_body["blocked_elements"] == ["GR"]
     assert locked_body["hh050_cleared"] is False
 
-    # Cleared HH050 allows f-Block elements and returns DRY_RUN_VALIDATED
     cleared = client.post(
         "/api/v1/mcp/periodic-table-ai",
         json={
@@ -112,7 +125,86 @@ def test_hh050_f_block_gate_locked_vs_cleared():
     assert cleared_body["upstream_configured"] is False
     assert len(cleared_body["payload_sha256"]) == 64
     assert cleared_body["diagnostics"]["hh050_gate_status"] == "CLEARED"
+    assert len(cleared_body["diagnostics"]["active_bonds"]) >= 2
     assert len(cleared_body["diagnostics"]["skill_stack_plan"]) == 5
+
+
+def test_genai_synthesize_reference_and_hh050_enforcement(monkeypatch):
+    reset_rate_limiter()
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_API_KEY", raising=False)
+
+    # Blocked when f-Block staged with HH050 locked
+    blocked = client.post(
+        "/api/v1/mcp/periodic-table-ai/synthesize",
+        json={
+            "elements": ["PR", "RG", "GR"],
+            "hh050_cleared": False,
+            "use_case": "Citation-locked knowledge vault",
+            "model": "gemini-4-carbon",
+        },
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["status"] == "HH050_GATE_LOCKED"
+
+    # Reference synthesis when cleared
+    res = client.post(
+        "/api/v1/mcp/periodic-table-ai/synthesize",
+        json={
+            "elements": ["PR", "EM", "VX", "RG", "GR", "IN"],
+            "hh050_cleared": True,
+            "use_case": "Citation-locked enterprise RAG vault",
+            "model": "gemini-4-carbon",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "SYNTHESIZED"
+    assert body["mode"] == "reference_synthesis"
+    assert body["model"] == "gemini-4-carbon"
+    assert "from google import genai" in body["blueprint"]["genai_starter_code"]
+    assert body["blueprint"]["reaction_formula"] == "PR + EM + VX + RG + GR + IN"
+
+
+def test_genai_synthesize_live_mocked_and_sse_stream(monkeypatch):
+    reset_rate_limiter()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("CHAT_API_KEY", "test-chat-secret")
+
+    with patch(
+        "backend.routes.periodic_table_ai._run_live_genai_synthesis",
+        return_value="## Live Gemini 4 Architecture\nVerified PR + FC + SM edge router.",
+    ):
+        res = client.post(
+            "/api/v1/mcp/periodic-table-ai/synthesize",
+            headers={"Authorization": "Bearer test-chat-secret"},
+            json={
+                "elements": ["PR", "FC", "SM"],
+                "hh050_cleared": False,
+                "use_case": "Sub-100ms intent router",
+                "model": "gemini-3.5-flash-lite",
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["mode"] == "live_genai"
+        assert "Live Gemini 4 Architecture" in body["genai_narrative"]
+
+        stream_res = client.post(
+            "/api/v1/mcp/periodic-table-ai/synthesize/stream",
+            headers={"Authorization": "Bearer test-chat-secret"},
+            json={
+                "elements": ["PR", "FC", "SM"],
+                "hh050_cleared": False,
+                "use_case": "Sub-100ms intent router",
+                "model": "gemini-3.5-flash-lite",
+            },
+        )
+        assert stream_res.status_code == 200
+        assert "text/event-stream" in stream_res.headers["content-type"]
+        assert '"type": "meta"' in stream_res.text
+        assert '"type": "chunk"' in stream_res.text
+        assert '"type": "done"' in stream_res.text
 
 
 def test_unguarded_agent_gap_diagnostic():

@@ -1,13 +1,16 @@
-/* AI Periodic Table Explorer (03.GENAI / BIB-710.PT72) client controller */
+/* AI Periodic Table Explorer & GenAI Architect (03.GENAI / BIB-710.PT72) controller */
 
 (function () {
   "use strict";
 
   const API_URL = "/api/v1/mcp/periodic-table-ai";
+  const STREAM_URL = "/api/v1/mcp/periodic-table-ai/synthesize/stream";
   const state = {
     elementsBySymbol: {},
     staged: [],
     hh050Cleared: false,
+    activeSymbol: null,
+    lastStarterCode: "",
   };
 
   const els = {
@@ -15,13 +18,22 @@
     hh050Toggle: document.getElementById("hh050-clearance-toggle"),
     hh050Pill: document.getElementById("hh050-pill-label"),
     hh050Stat: document.getElementById("stat-hh050-state"),
+    bondsStat: document.getElementById("stat-bonds-count"),
     stagedCount: document.getElementById("stat-staged-count"),
     stagedChips: document.getElementById("staged-chips"),
     gateAlert: document.getElementById("gate-alert"),
     clearBtn: document.getElementById("clear-stack-btn"),
+    synthesizeBtn: document.getElementById("synthesize-genai-btn"),
     dispatchBtn: document.getElementById("dispatch-fastmcp-btn"),
     intentInput: document.getElementById("stack-intent-input"),
+    modelSelect: document.getElementById("genai-model-select"),
     diagnosticsPanel: document.getElementById("diagnostics-panel"),
+    genaiWrap: document.getElementById("genai-output-wrap"),
+    genaiBadge: document.getElementById("genai-status-badge"),
+    genaiNarrative: document.getElementById("genai-narrative-output"),
+    genaiCodeWrap: document.getElementById("genai-code-wrap"),
+    genaiStarterCode: document.getElementById("genai-starter-code"),
+    copyCodeBtn: document.getElementById("copy-starter-code-btn"),
     dispatchWrap: document.getElementById("dispatch-result-wrap"),
     dispatchBadge: document.getElementById("dispatch-status-badge"),
     dispatchJson: document.getElementById("dispatch-result-json"),
@@ -32,8 +44,19 @@
     inspectorSummary: document.getElementById("inspector-summary"),
     inspectorBadge: document.getElementById("inspector-gate-badge"),
     inspectorMeta: document.getElementById("inspector-meta"),
+    openDossierBtn: document.getElementById("open-dossier-btn"),
+    dossierDialog: document.getElementById("element-dossier-dialog"),
+    dossierKicker: document.getElementById("dossier-kicker"),
+    dossierTitle: document.getElementById("dossier-dialog-title"),
+    dossierSummary: document.getElementById("dossier-summary"),
+    dossierSections: document.getElementById("dossier-sections"),
     tiles: Array.from(document.querySelectorAll(".pt-tile")),
+    presetBtns: Array.from(document.querySelectorAll(".preset-btn")),
   };
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
 
   function toggleTheme() {
     const current = document.documentElement.dataset.theme;
@@ -58,34 +81,85 @@
     els.gateAlert.classList.remove("hidden");
   }
 
+  function highlightBonds(symbol) {
+    const item = state.elementsBySymbol[symbol];
+    const bonded = new Set(item && item.bonds_with ? item.bonds_with : []);
+    els.tiles.forEach((tile) => {
+      tile.classList.toggle("bond-highlight", bonded.has(tile.dataset.symbol));
+    });
+  }
+
+  function computeActiveBondCount() {
+    const set = new Set(state.staged);
+    const seen = new Set();
+    state.staged.forEach((sym) => {
+      const item = state.elementsBySymbol[sym];
+      (item && item.bonds_with ? item.bonds_with : []).forEach((partner) => {
+        if (set.has(partner)) {
+          seen.add([sym, partner].sort().join("-"));
+        }
+      });
+    });
+    return seen.size;
+  }
+
   function renderInspector(symbol) {
+    state.activeSymbol = symbol;
+    highlightBonds(symbol);
     const item = state.elementsBySymbol[symbol];
     if (!item || !els.inspectorTitle) return;
-    els.inspectorTitle.textContent = `${item.symbol} — ${item.name}`;
+    els.inspectorTitle.textContent = `${item.symbol} — ${item.name} (#${item.atomic_number} · Mass ${item.atomic_mass})`;
     els.inspectorSummary.textContent = item.summary;
     els.inspectorBadge.textContent = `${item.governance_gate}${item.requires_hh050 ? " · HH050" : ""}`;
+    if (els.openDossierBtn) els.openDossierBtn.classList.remove("hidden");
 
     const rows = [
       ["Complexity Row", item.row_label],
       ["Functional Family", item.family_label],
       ["Orbital Block", item.block],
       ["HustleHack Anchor", item.anchor_card],
-      ["Ecosystem Tier", item.tier],
+      ["Chemical Bonds", (item.bonds_with || []).join(", ") || "—"],
       ["Antigravity Model", item.model],
     ];
     els.inspectorMeta.innerHTML = rows
-      .map(
-        ([k, v]) =>
-          `<div><dt>${k}</dt><dd>${String(v).replace(/</g, "&lt;")}</dd></div>`
-      )
+      .map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
       .join("");
     els.inspectorMeta.classList.remove("hidden");
   }
 
+  async function openElementDossier(symbol) {
+    if (!symbol || !els.dossierDialog) return;
+    try {
+      const res = await fetch(`${API_URL}/elements/${encodeURIComponent(symbol)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const el = data.element;
+      els.dossierKicker.textContent = `${data.call_number} · ${el.block} · ${el.anchor_card}`;
+      els.dossierTitle.textContent = `${el.symbol} — ${el.name}`;
+      els.dossierSummary.textContent = el.summary;
+
+      const bondsList = (data.bonded_elements || [])
+        .map((b) => `<li><strong>${escapeHtml(b.symbol)}</strong> (${escapeHtml(b.name)}) · ${escapeHtml(b.block)}</li>`)
+        .join("");
+      const protoList = (el.reference_protocols || [])
+        .map((p) => `<li>${escapeHtml(p)}</li>`)
+        .join("");
+      const antiList = (el.antipatterns || [])
+        .map((a) => `<li>${escapeHtml(a)}</li>`)
+        .join("");
+
+      els.dossierSections.innerHTML = `
+        <div class="dossier-box"><div class="panel-label">Synergistic Chemical Bonds</div><ul>${bondsList}</ul></div>
+        <div class="dossier-box"><div class="panel-label">Reference Protocols &amp; SDK Bindings</div><ul>${protoList}</ul></div>
+        <div class="dossier-box"><div class="panel-label">Unsafe Reactions &amp; Antipatterns</div><ul>${antiList}</ul></div>
+      `;
+      els.dossierDialog.showModal();
+    } catch (_) {}
+  }
+
   function renderStaged() {
-    if (els.stagedCount) {
-      els.stagedCount.textContent = String(state.staged.length);
-    }
+    if (els.stagedCount) els.stagedCount.textContent = String(state.staged.length);
+    if (els.bondsStat) els.bondsStat.textContent = String(computeActiveBondCount());
 
     els.tiles.forEach((tile) => {
       const sym = tile.dataset.symbol;
@@ -97,7 +171,7 @@
     if (!els.stagedChips) return;
     if (!state.staged.length) {
       els.stagedChips.innerHTML =
-        '<span class="empty-hint">Click any element in the 4×5 matrix to stage it.</span>';
+        '<span class="empty-hint">Click any element in the 4×5 matrix or pick a Compound Preset above.</span>';
       if (els.diagnosticsPanel) {
         els.diagnosticsPanel.classList.add("hidden");
         els.diagnosticsPanel.innerHTML = "";
@@ -135,7 +209,7 @@
     if (stagedF.length && !state.hh050Cleared) {
       notes.push({
         level: "error",
-        text: `HH050 Gate LOCKED: f-Block elements (${stagedF.join(", ")}) cannot be dispatched until HH050 is cleared.`,
+        text: `HH050 Gate LOCKED: f-Block elements (${stagedF.join(", ")}) cannot be synthesized or dispatched until HH050 is cleared.`,
       });
     }
     if ((set.has("AG") || set.has("MA")) && !(set.has("GR") && set.has("RT"))) {
@@ -158,10 +232,7 @@
     }
 
     els.diagnosticsPanel.innerHTML = notes
-      .map(
-        (n) =>
-          `<div class="diag-item${n.level === "error" ? " error" : ""}">${n.text}</div>`
-      )
+      .map((n) => `<div class="diag-item${n.level === "error" ? " error" : ""}">${escapeHtml(n.text)}</div>`)
       .join("");
     els.diagnosticsPanel.classList.remove("hidden");
   }
@@ -174,9 +245,7 @@
       if (wrapper) wrapper.classList.toggle("cleared", cleared);
     }
     if (els.hh050Pill) {
-      els.hh050Pill.textContent = cleared
-        ? "HH050 Gate: CLEARED"
-        : "HH050 Gate: LOCKED";
+      els.hh050Pill.textContent = cleared ? "HH050 Gate: CLEARED" : "HH050 Gate: LOCKED";
     }
     if (els.hh050Stat) {
       els.hh050Stat.textContent = cleared ? "CLEARED" : "LOCKED";
@@ -210,6 +279,27 @@
     renderStaged();
   }
 
+  function applyPreset(btn) {
+    const symbols = (btn.dataset.presetElements || "").split(",").filter(Boolean);
+    const requiresHh050 = btn.dataset.presetHh050 === "true";
+    if (requiresHh050 && !state.hh050Cleared) {
+      showGateAlert(
+        `Preset "${btn.querySelector(".preset-name").textContent}" contains f-Block elements. Clear HH050 Gate first to load it.`
+      );
+      return;
+    }
+    showGateAlert("");
+    state.staged = symbols;
+    if (els.intentInput && btn.dataset.presetUsecase) {
+      els.intentInput.value = btn.dataset.presetUsecase;
+    }
+    if (els.modelSelect && btn.dataset.presetModel) {
+      els.modelSelect.value = btn.dataset.presetModel;
+    }
+    if (symbols.length) renderInspector(symbols[0]);
+    renderStaged();
+  }
+
   function applyFilters() {
     const q = (els.searchInput ? els.searchInput.value : "").trim().toLowerCase();
     const block = els.blockFilter ? els.blockFilter.value : "";
@@ -222,6 +312,83 @@
       const matchFamily = !family || tile.dataset.family === family;
       tile.classList.toggle("filtered-out", !(matchQuery && matchBlock && matchFamily));
     });
+  }
+
+  async function synthesizeWithGenAi() {
+    if (!state.staged.length) {
+      showGateAlert("Stage at least one AI Periodic Table element before synthesizing.");
+      return;
+    }
+
+    showGateAlert("");
+    if (els.synthesizeBtn) els.synthesizeBtn.disabled = true;
+    if (els.genaiWrap) els.genaiWrap.classList.remove("hidden");
+    if (els.genaiCodeWrap) els.genaiCodeWrap.classList.add("hidden");
+    if (els.copyCodeBtn) els.copyCodeBtn.classList.add("hidden");
+    if (els.genaiNarrative) els.genaiNarrative.textContent = "Synthesizing with google-genai...\n";
+    if (els.genaiBadge) {
+      els.genaiBadge.textContent = "STREAMING";
+      els.genaiBadge.classList.remove("ok", "error");
+    }
+
+    try {
+      const res = await fetch(STREAM_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          elements: state.staged,
+          hh050_cleared: state.hh050Cleared,
+          use_case: (els.intentInput && els.intentInput.value.trim()) || "Enterprise AI architecture",
+          model: (els.modelSelect && els.modelSelect.value) || "gemini-4-carbon",
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        els.genaiBadge.textContent = errData.status || `HTTP_${res.status}`;
+        els.genaiBadge.classList.add("error");
+        els.genaiNarrative.textContent = JSON.stringify(errData, null, 2);
+        if (errData.message) showGateAlert(errData.message);
+        return;
+      }
+
+      els.genaiNarrative.textContent = "";
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
+
+        for (const raw of events) {
+          if (!raw.startsWith("data: ")) continue;
+          const evt = JSON.parse(raw.slice(6));
+          if (evt.type === "meta") {
+            els.genaiBadge.textContent = `${String(evt.mode || "").toUpperCase()} · ${evt.model}`;
+          } else if (evt.type === "chunk") {
+            els.genaiNarrative.textContent += evt.text;
+          } else if (evt.type === "done") {
+            els.genaiBadge.classList.add("ok");
+            if (evt.blueprint && evt.blueprint.genai_starter_code) {
+              state.lastStarterCode = evt.blueprint.genai_starter_code;
+              els.genaiStarterCode.textContent = state.lastStarterCode;
+              els.genaiCodeWrap.classList.remove("hidden");
+              els.copyCodeBtn.classList.remove("hidden");
+            }
+          }
+        }
+      }
+    } catch (err) {
+      els.genaiBadge.textContent = "ERROR";
+      els.genaiBadge.classList.add("error");
+      showGateAlert(`GenAI synthesis error: ${err.message || err}`);
+    } finally {
+      if (els.synthesizeBtn) els.synthesizeBtn.disabled = false;
+    }
   }
 
   async function dispatchFastMcp() {
@@ -246,8 +413,7 @@
       const data = await res.json();
       if (els.dispatchWrap && els.dispatchBadge && els.dispatchJson) {
         els.dispatchWrap.classList.remove("hidden");
-        const statusText = data.status || `HTTP_${res.status}`;
-        els.dispatchBadge.textContent = statusText;
+        els.dispatchBadge.textContent = data.status || `HTTP_${res.status}`;
         els.dispatchBadge.classList.toggle("ok", res.ok);
         els.dispatchBadge.classList.toggle("error", !res.ok);
         els.dispatchJson.textContent = JSON.stringify(data, null, 2);
@@ -262,7 +428,26 @@
     }
   }
 
+  function installDialogLightDismissFallback() {
+    if ("closedBy" in HTMLDialogElement.prototype) return;
+    const outside = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = outside(e, dialog);
+      });
+      dialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && outside(e, dialog)) dialog.close();
+      });
+    }
+  }
+
   async function init() {
+    installDialogLightDismissFallback();
+
     if (els.themeBtn) els.themeBtn.addEventListener("click", toggleTheme);
 
     if (els.hh050Toggle) {
@@ -278,12 +463,29 @@
         state.staged = [];
         showGateAlert("");
         if (els.dispatchWrap) els.dispatchWrap.classList.add("hidden");
+        if (els.genaiWrap) els.genaiWrap.classList.add("hidden");
         renderStaged();
       });
     }
 
-    if (els.dispatchBtn) {
-      els.dispatchBtn.addEventListener("click", dispatchFastMcp);
+    if (els.synthesizeBtn) els.synthesizeBtn.addEventListener("click", synthesizeWithGenAi);
+    if (els.dispatchBtn) els.dispatchBtn.addEventListener("click", dispatchFastMcp);
+
+    if (els.openDossierBtn) {
+      els.openDossierBtn.addEventListener("click", () => openElementDossier(state.activeSymbol));
+    }
+
+    if (els.copyCodeBtn) {
+      els.copyCodeBtn.addEventListener("click", async () => {
+        if (!state.lastStarterCode) return;
+        try {
+          await navigator.clipboard.writeText(state.lastStarterCode);
+          els.copyCodeBtn.textContent = "Copied!";
+          setTimeout(() => {
+            els.copyCodeBtn.textContent = "Copy Python SDK Code";
+          }, 1500);
+        } catch (_) {}
+      });
     }
 
     if (els.searchInput) els.searchInput.addEventListener("input", applyFilters);
@@ -294,6 +496,10 @@
       tile.addEventListener("click", () => toggleElement(tile.dataset.symbol));
     });
 
+    els.presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => applyPreset(btn));
+    });
+
     try {
       const res = await fetch(API_URL);
       if (res.ok) {
@@ -302,9 +508,7 @@
           state.elementsBySymbol[el.symbol] = el;
         });
       }
-    } catch (_) {
-      // Fallback: tile dataset attributes remain functional even offline.
-    }
+    } catch (_) {}
 
     updateHh050Ui();
     renderStaged();

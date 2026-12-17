@@ -398,6 +398,7 @@ async def periodic_table_ai_page(request: Request):
             COMPLEXITY_ROWS,
             FUNCTIONAL_FAMILIES,
             PERIODIC_TABLE_ELEMENTS,
+            REACTION_PRESETS,
             compute_catalog_sha256,
         )
     except ImportError:
@@ -406,18 +407,25 @@ async def periodic_table_ai_page(request: Request):
             COMPLEXITY_ROWS,
             FUNCTIONAL_FAMILIES,
             PERIODIC_TABLE_ELEMENTS,
+            REACTION_PRESETS,
             compute_catalog_sha256,
         )
 
     release = _load_release_metadata()
     last_modified = _iso_date(release.get("updated_at", ""))
     upstream_url = os.getenv("MAYPO_FASTMCP_URL", "").strip()
+    gemini_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
     catalog = {
         "metadata": CATALOG_METADATA,
         "catalog_sha256": compute_catalog_sha256(),
         "rows": COMPLEXITY_ROWS,
         "families": FUNCTIONAL_FAMILIES,
         "elements": PERIODIC_TABLE_ELEMENTS,
+        "reaction_presets": REACTION_PRESETS,
+        "genai": {
+            "live_configured": gemini_configured,
+            "mode": "live_genai" if gemini_configured else "reference_synthesis",
+        },
         "fastmcp": {
             "upstream_configured": bool(upstream_url),
             "mode": "live_upstream" if upstream_url else "dry_run",
