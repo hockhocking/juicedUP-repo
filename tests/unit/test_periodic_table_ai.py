@@ -328,3 +328,143 @@ def test_compound_ga01_block_and_live_genai_invention(monkeypatch):
     assert l_cmp["synthesis_mode"] == "live_genai"
     assert l_cmp["name"] == "Aegis Citation Synthesizer"
     assert "Zero-hallucination citations" in l_cmp["emergent_properties"]
+
+
+def test_all_17_elements_structural_and_model_alignment():
+    from backend.data.periodic_table_ai import (
+        COMPLEXITY_ROWS,
+        ELEMENTS_BY_SYMBOL,
+        F_BLOCK_SYMBOLS,
+        FUNCTIONAL_FAMILIES,
+        PERIODIC_TABLE_ELEMENTS,
+        REACTION_PRESETS,
+    )
+    from backend.routes.chat import GEMINI_4_MODELS
+
+    assert len(PERIODIC_TABLE_ELEMENTS) == 17
+    assert F_BLOCK_SYMBOLS == frozenset({"GR", "RT", "IN", "TH"})
+
+    rows_by_num = {r["row"]: r["name"] for r in COMPLEXITY_ROWS}
+    fams_by_col = {f["col"]: (f["id"], f["name"]) for f in FUNCTIONAL_FAMILIES}
+    seen_coords = set()
+    seen_models = set()
+
+    for idx, el in enumerate(PERIODIC_TABLE_ELEMENTS, start=1):
+        assert el["atomic_number"] == idx
+        coord = (el["row"], el["col"])
+        assert (
+            coord not in seen_coords
+        ), f"Duplicate grid cell {coord} for {el['symbol']}"
+        seen_coords.add(coord)
+
+        assert el["row_label"] == rows_by_num[el["row"]]
+        expected_fam_id, expected_fam_name = fams_by_col[el["col"]]
+        assert el["family"] == expected_fam_id
+        assert el["family_label"] == expected_fam_name
+
+        assert el["requires_hh050"] is (el["block"] == "f-Block")
+        assert el["genai_model_id"] in GEMINI_4_MODELS
+        seen_models.add(el["genai_model_id"])
+
+        assert 1 <= el["valence"] <= 4
+        assert float(el["atomic_mass"]) > 0
+        assert len(el["bonds_with"]) >= 2
+        for partner in el["bonds_with"]:
+            assert partner != el["symbol"]
+            assert partner in ELEMENTS_BY_SYMBOL
+
+    # All 6 Gemini 4 elemental models must be actively aligned in the Periodic Table
+    assert {
+        "gemini-4-hydrogen",
+        "gemini-4-helium",
+        "gemini-4-carbon",
+        "gemini-4-argon",
+        "gemini-4-titanium",
+        "gemini-4-neon",
+    } <= seen_models
+
+    for preset in REACTION_PRESETS:
+        assert preset["recommended_model"] in GEMINI_4_MODELS
+        has_f_block = any(
+            ELEMENTS_BY_SYMBOL[sym]["requires_hh050"] for sym in preset["elements"]
+        )
+        assert preset["requires_hh050"] is has_f_block
+
+
+def test_all_17_elements_api_dossier_dispatch_and_synthesis(monkeypatch):
+    from backend.data.periodic_table_ai import PERIODIC_TABLE_ELEMENTS
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_API_KEY", raising=False)
+    monkeypatch.delenv("MAYPO_FASTMCP_URL", raising=False)
+    monkeypatch.setenv("CHAT_RATE_LIMIT_PER_MINUTE", "100")
+    reset_rate_limiter()
+
+    for el in PERIODIC_TABLE_ELEMENTS:
+        sym = el["symbol"]
+
+        # 1. Dossier endpoint
+        dos = client.get(f"/api/v1/mcp/periodic-table-ai/elements/{sym}")
+        assert dos.status_code == 200, f"Dossier failed for {sym}"
+        assert dos.json()["element"]["symbol"] == sym
+
+        # 2. FastMCP dispatch with HH050 locked
+        locked = client.post(
+            "/api/v1/mcp/periodic-table-ai",
+            json={"elements": [sym], "hh050_cleared": False},
+        )
+        if el["requires_hh050"]:
+            assert locked.status_code == 403, f"f-Block {sym} must lock without HH050"
+            assert locked.json()["status"] == "HH050_GATE_LOCKED"
+        else:
+            assert locked.status_code == 200, f"Non-f-Block {sym} failed when unlocked"
+            assert locked.json()["status"] == "DRY_RUN_VALIDATED"
+
+        # 3. FastMCP dispatch with HH050 cleared
+        cleared = client.post(
+            "/api/v1/mcp/periodic-table-ai",
+            json={"elements": [sym], "hh050_cleared": True},
+        )
+        assert cleared.status_code == 200
+        assert cleared.json()["status"] == "DRY_RUN_VALIDATED"
+
+        # 4. Compound synthesis routed through each element's aligned genai_model_id
+        synth = client.post(
+            "/api/v1/mcp/periodic-table-ai/compounds/synthesize",
+            json={
+                "goal": f"Alignment verification for {sym} ({el['name']})",
+                "elements": [sym],
+                "hh050_cleared": True,
+                "model": el["genai_model_id"],
+            },
+        )
+        assert synth.status_code == 200, f"Synthesis failed for {sym}: {synth.text}"
+        cmp = synth.json()["compound"]
+        assert cmp["model"] == el["genai_model_id"]
+        tm = cmp["trinity_mosaic"]
+        assert 1 <= tm["C"] <= 10 and 1 <= tm["A"] <= 10 and 1 <= tm["P"] <= 10
+        assert tm["total"] <= 24
+
+
+def test_gemini_titanium_and_helium_routing_and_aliases(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("CHAT_API_KEY", raising=False)
+    reset_rate_limiter()
+
+    for raw_model, canonical in (
+        ("gemini-4-titanium", "gemini-4-titanium"),
+        ("gemini-titanium", "gemini-4-titanium"),
+        ("gemini-4-helium", "gemini-4-helium"),
+        ("gemini-helium", "gemini-4-helium"),
+    ):
+        res = client.post(
+            "/api/v1/mcp/periodic-table-ai/compounds/synthesize",
+            json={
+                "goal": f"Verify {raw_model} alignment",
+                "elements": ["PR", "SM", "GR", "RT"],
+                "hh050_cleared": True,
+                "model": raw_model,
+            },
+        )
+        assert res.status_code == 200, f"Failed for {raw_model}: {res.text}"
+        assert res.json()["compound"]["model"] == canonical
