@@ -1,0 +1,351 @@
+{
+  "version": "2026.16.4-APEX-UNIFIED",
+  "generated_at": "2026-12-22T11:57:01Z",
+  "adsense": {
+    "client_id": "ca-pub-7390267678780075",
+    "publisher_id": "pub-7390267678780075",
+    "ads_txt": "google.com, pub-7390267678780075, DIRECT, f08c47fec0942fa0"
+  },
+  "dns_mail_invariants": {
+    "apex_domain": "ejesse.com",
+    "apex_web_a": "76.76.21.21",
+    "apex_mail_provider": "IONOS_ONLY",
+    "apex_mx": [
+      "10 mx00.ionos.com.",
+      "10 mx01.ionos.com."
+    ],
+    "apex_spf": "v=spf1 include:_spf-us.ionos.com ~all",
+    "www_domain": "www.ejesse.com",
+    "www_web_a": "76.76.21.21",
+    "www_forbid_cname": true,
+    "www_mail_provider": "GOOGLE_WORKSPACE_ONLY",
+    "www_alias_route": "hustlehack@www.ejesse.com -> jesseleroycampbell@gmail.com",
+    "www_mx": [
+      "1 smtp.google.com."
+    ],
+    "www_spf": "v=spf1 include:_spf.google.com ~all",
+    "www_dmarc": "v=DMARC1; p=none; rua=mailto:jesseleroycampbell@gmail.com"
+  },
+  "web_endpoints": {
+    "ejesse_root": "https://ejesse.com/",
+    "maypo_portal": "https://ejesse.com/Maypo",
+    "hustle_cards": "https://ejesse.com/cards",
+    "ai_periodic_table": "https://ejesse.com/ai-elements",
+    "ads_txt": "https://ejesse.com/ads.txt"
+  },
+  "repositories": {
+    "master_prompt_library": "https://github.com/hockhocking/master-prompt-library",
+    "juicedup_repo": "https://github.com/hockhocking/juicedUP-repo",
+    "periodic_table_of_hustle": "https://github.com/hockhocking/periodic-table-of-hustle",
+    "periodic_table_of_ai": "https://github.com/hockhocking/periodic-table-of-ai"
+  },
+  "counts": {
+    "prompts": 389,
+    "variables": 1339,
+    "hustle_cards": 138,
+    "ai_elements": 17,
+    "gemini4_models": 4,
+    "council_agents": 3,
+    "skills": 20,
+    "tools": 9
+  },
+  "digests": {
+    "prompts_sha256": "fa1900ecc1cab4aa512a55765212703d28927871520917f9fc9f04e08c23dc5a",
+    "hustle_138_sha256": "7c37c26c8e3e9eeb53687f340d1176004da45527ffd4df18da418a61448f4310",
+    "ai_17_sha256": "b4bcf12d02ffe6b6f1a74e2a0c3120d0a70cc9de7c4da567c38eeb40b564640b"
+  },
+  "council_agents": [
+    {
+      "id": "GA-01",
+      "name": "Governor Agent",
+      "precedence": 1,
+      "voting_weight_pct": 50.0,
+      "primary_models": [
+        "gemini-4-argon",
+        "gemini-4-neon"
+      ],
+      "owned_elements": [
+        "GR",
+        "RT",
+        "MA",
+        "IN",
+        "TH"
+      ],
+      "stytch_role": "ga01_governor",
+      "stytch_scopes": [
+        "stytch:ga01:canon_lock",
+        "stytch:hitl:tier1_approve"
+      ],
+      "mandate": "Holds ultimate veto power over mutations; enforces LockService 30,000ms mutex, Stytch Tier 1 HITL sessions, and blocks AG/MA without GR + RT."
+    },
+    {
+      "id": "AA-01",
+      "name": "Analytics Agent",
+      "precedence": 2,
+      "voting_weight_pct": 30.0,
+      "primary_models": [
+        "gemini-4-carbon",
+        "gemini-4-hydrogen"
+      ],
+      "owned_elements": [
+        "EM",
+        "LG",
+        "FC",
+        "VX",
+        "RG",
+        "M",
+        "FT",
+        "SM",
+        "SY"
+      ],
+      "stytch_role": "aa01_analytics",
+      "stytch_scopes": [
+        "stytch:policy:tier2_execute",
+        "stytch:edge:tier3_read"
+      ],
+      "mandate": "Governs pgvector(768) HNSW retrieval, Zero-NaN Stack Engine synergy math, Trinity Mosaic bounds, and evaluation rubrics."
+    },
+    {
+      "id": "BA-01",
+      "name": "Builder Agent",
+      "precedence": 3,
+      "voting_weight_pct": 20.0,
+      "primary_models": [
+        "gemini-4-carbon",
+        "gemini-4-hydrogen"
+      ],
+      "owned_elements": [
+        "PR",
+        "AG",
+        "FW"
+      ],
+      "stytch_role": "ba01_builder",
+      "stytch_scopes": [
+        "stytch:policy:tier2_execute"
+      ],
+      "mandate": "Synthesizes Zero-Trust XML prompts, FastAPI/FastMCP contracts, Schema.org JSON-LD graphs, and Vercel/IONOS edge bundles."
+    }
+  ],
+  "gemini4_models": [
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "element_count": 6,
+      "share_pct": 35.3,
+      "role": "High-Speed Primitives, Embeddings, Edge Triage & Strict Tool Calling",
+      "elements": [
+        "PR",
+        "EM",
+        "FC",
+        "VX",
+        "SM",
+        "SY"
+      ],
+      "latency_target_ms": 50,
+      "default_gate": "TIER_2_POLICY_BOUND"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "element_count": 6,
+      "share_pct": 35.3,
+      "role": "Heavy Reasoning, Hybrid RRF RAG, Multi-Modal & Agentic Frameworks",
+      "elements": [
+        "LG",
+        "RG",
+        "M",
+        "AG",
+        "FT",
+        "FW"
+      ],
+      "latency_target_ms": 800,
+      "default_gate": "TIER_2_POLICY_BOUND"
+    },
+    {
+      "id": "gemini-4-argon",
+      "name": "Gemini 4 Argon",
+      "element_count": 3,
+      "share_pct": 17.6,
+      "role": "Triple-Lock Guardrails, Continuous Red Teaming & EPG Ring Interpretability",
+      "elements": [
+        "GR",
+        "RT",
+        "IN"
+      ],
+      "latency_target_ms": 400,
+      "default_gate": "STRICT_CANON_LOCK"
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "element_count": 2,
+      "share_pct": 11.8,
+      "role": "16-Wedge Multi-Agent Swarm Consensus & Extra-High Thinking Compute",
+      "elements": [
+        "MA",
+        "TH"
+      ],
+      "latency_target_ms": 2500,
+      "default_gate": "TIER_1_HITL"
+    }
+  ],
+  "tools": [
+    {
+      "id": "stytch",
+      "name": "Stytch Identity & Connected Apps",
+      "category": "Auth & HITL",
+      "status": "SYNCED"
+    },
+    {
+      "id": "github",
+      "name": "GitHub CLI & Actions Mesh (gh)",
+      "category": "Source Control",
+      "status": "SYNCED"
+    },
+    {
+      "id": "gdrive",
+      "name": "Google Drive Prompt_Library Vault",
+      "category": "Storage",
+      "status": "SYNCED"
+    },
+    {
+      "id": "gsheets",
+      "name": "Google Sheets Bidirectional Canon",
+      "category": "Registry",
+      "status": "SYNCED"
+    },
+    {
+      "id": "gdocs",
+      "name": "Google Docs Tab-Safe Master Index",
+      "category": "Documentation",
+      "status": "SYNCED"
+    },
+    {
+      "id": "gcalendar",
+      "name": "Google Calendar Focus & Audit Cadence",
+      "category": "Scheduling",
+      "status": "SYNCED"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail Executive Drafts & Triage",
+      "category": "Communication",
+      "status": "SYNCED"
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel FastAPI Edge (ejesse.com & /Maypo)",
+      "category": "Deployment",
+      "status": "SYNCED"
+    },
+    {
+      "id": "ionos",
+      "name": "IONOS Split-Mail DNS & Static Fallback",
+      "category": "DNS & Mail",
+      "status": "SYNCED"
+    }
+  ],
+  "skills": [
+    {
+      "name": "ai-enterprise-council",
+      "path": ".agents/skills/ai-enterprise-council/SKILL.md",
+      "sha256": "1a910971234dacf42851124579f0e70b922597f2a7e32b109032b859997f7db3"
+    },
+    {
+      "name": "aipt-paradigm-architect",
+      "path": ".agents/skills/aipt-paradigm-architect/SKILL.md",
+      "sha256": "d43f168dfba05e7b309e99d8a2845a58e468ff28a70c04528a19d054930980f3"
+    },
+    {
+      "name": "antigravity-workspace-mesh",
+      "path": ".agents/skills/antigravity-workspace-mesh/SKILL.md",
+      "sha256": "8b3c7f1c9339386bafbe674ce04928824c4614ecfc80bf859573f99180ab4e6b"
+    },
+    {
+      "name": "atlassian-forge-developer",
+      "path": ".agents/skills/atlassian-forge-developer/SKILL.md",
+      "sha256": "8713d20e96f70b566edfa9a7dca9785b58440453a44737db2c17afb5798bf077"
+    },
+    {
+      "name": "ecosystem-ops-orchestrator",
+      "path": ".agents/skills/ecosystem-ops-orchestrator/SKILL.md",
+      "sha256": "23d04897f69bee1bbcb7b064f09016470c601a84b0438f47a408ac364ad30fb9"
+    },
+    {
+      "name": "enterprise-content-distribution",
+      "path": ".agents/skills/enterprise-content-distribution/SKILL.md",
+      "sha256": "9955784b7fb7e08219c44c306a760e4f563058ccc77ee47a4161af7691dc83d1"
+    },
+    {
+      "name": "enterprise-intelligence-governance",
+      "path": ".agents/skills/enterprise-intelligence-governance/SKILL.md",
+      "sha256": "2449b71dcd87ac925610e00df8491b80ff65e972b12c877419134f38bb5f72f9"
+    },
+    {
+      "name": "enterprise-market-intelligence",
+      "path": ".agents/skills/enterprise-market-intelligence/SKILL.md",
+      "sha256": "ec39c4b2b81ae26366add54efdd610b647d8e68ad3a79970609a70833f364114"
+    },
+    {
+      "name": "enterprise-operations-suite",
+      "path": ".agents/skills/enterprise-operations-suite/SKILL.md",
+      "sha256": "2d4b2532b9f8451bd7fa18b538a9f6d3d2647594333cf61aa20ec45947f852bf"
+    },
+    {
+      "name": "gem-ecosystem-optimizer",
+      "path": ".agents/skills/gem-ecosystem-optimizer/SKILL.md",
+      "sha256": "e23082ce8def9b4972970635946c02f00da3b6878e9a18dd37a3927a7be5db24"
+    },
+    {
+      "name": "gemini-api-dev",
+      "path": ".agents/skills/gemini-api-dev/SKILL.md",
+      "sha256": "568d5aaf45fc0395579c2405b5d9328fc15aab33b3cc0d62714d7a002b7316a7"
+    },
+    {
+      "name": "google-stitch-integration",
+      "path": ".agents/skills/google-stitch-integration/SKILL.md",
+      "sha256": "e26c28be0106b784d56bc94bae7f0e0fc4e53f3885b50be9a772675bb3d8764b"
+    },
+    {
+      "name": "ionos-vercel-edge-ops",
+      "path": ".agents/skills/ionos-vercel-edge-ops/SKILL.md",
+      "sha256": "8f166111ccdef24c2eebd38e60250c7980c56913d56ce50aac7aea313571a484"
+    },
+    {
+      "name": "juicedup-ecosystem-architect",
+      "path": ".agents/skills/juicedup-ecosystem-architect/SKILL.md",
+      "sha256": "84c9ef715ff8d11cbf63591f5e243da03ad67e664a2def6a4583b9c026eac30e"
+    },
+    {
+      "name": "juicedup-enterprise-ai-council",
+      "path": ".agents/skills/juicedup-enterprise-ai-council/SKILL.md",
+      "sha256": "0a131ffcf301e27a92e890bcf553de6a2e5625ae85b4e0b8738ba18d4abbe077"
+    },
+    {
+      "name": "juicedup-hustlehack-engine",
+      "path": ".agents/skills/juicedup-hustlehack-engine/SKILL.md",
+      "sha256": "d9685690f49531f95176df38798a99809319d5395112110269be8df27f9b66f8"
+    },
+    {
+      "name": "multimodal-agent-suite",
+      "path": ".agents/skills/multimodal-agent-suite/SKILL.md",
+      "sha256": "a760a465c3ce246a03027dbc425d5e00e086c6b0b2e7c059440ddb0050d774bf"
+    },
+    {
+      "name": "periodic-table-hustle",
+      "path": ".agents/skills/periodic-table-hustle/SKILL.md",
+      "sha256": "1fc1004f0ce3d28d46184c63f3c8ec22594fdd8542f3b56e6f26eeaacc9208f0"
+    },
+    {
+      "name": "prompt-engineering-catalyst",
+      "path": ".agents/skills/prompt-engineering-catalyst/SKILL.md",
+      "sha256": "f73404843e59d2ed9a6bdd311329c054c25ee44cc6650cce7e0e8c884bd473fb"
+    },
+    {
+      "name": "stytch-hitl-auth",
+      "path": ".agents/skills/stytch-hitl-auth/SKILL.md",
+      "sha256": "c84584e2ade9e90e0335ed31e8e07beca4a0e15ee200ea7c7f362c67e19c2721"
+    }
+  ],
+  "graph_sha256": "fbc0b45a8d572a8bf60a810d8c42e4d1a4d61b0c3df375684a85c507504feb07"
+}

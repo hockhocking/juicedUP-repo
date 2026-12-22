@@ -1,0 +1,7 @@
+version: 1.0
+setup:
+  - name: Build Static IONOS Bundle for ejesse.com and ejesse.com/Maypo
+    command: |
+      python3 -m pip install -r requirements.txt
+      python3 scripts/build_ionos_static.py
+distFolder: dist
