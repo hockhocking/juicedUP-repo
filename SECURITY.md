@@ -11,11 +11,11 @@ We aim to acknowledge reports within 48 hours and publish a fix or mitigation pr
 - **Cost-Abuse Protection (`/api/chat/*`)**:
   - Whenever `GEMINI_API_KEY` is set, `/api/chat/stream` and `/api/chat/cache` **fail closed** (`HTTP 503`) unless `CHAT_API_KEY` (or `API_KEY`) is also configured.
   - Requests must present a valid `Authorization: Bearer <token>` or `X-API-Key: <token>` header validated via constant-time comparison (`hmac.compare_digest`).
-  - Only allowlisted Gemini models (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash`, `gemini-1.5-flash`, `gemini-1.5-pro`) are accepted; arbitrary caller model strings return `HTTP 400`.
+  - Only allowlisted Gemini 4 models (`gemini-4-hydrogen`, `gemini-4-helium`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`, `gemini-4-titanium`) are directly targeted; retired legacy aliases (`gemini-2.5-*`, `gemini-2.0-*`, `gemini-1.5-*`) are automatically remapped server-side to Gemini 4 equivalents, and arbitrary caller model strings return `HTTP 400`.
   - Strict Pydantic payload limits and a per-IP sliding-window rate limiter (`CHAT_RATE_LIMIT_PER_MINUTE`) prevent denial-of-wallet abuse.
 - **CORS & Response Headers**:
   - Explicit origin allowlist (`https://ejesse.com`, `https://www.ejesse.com`, `https://prompts.ejesse.com`, local dev, and optional `CORS_ALLOW_ORIGINS` / `RENDER_EXTERNAL_URL`).
-  - Defence-in-depth headers applied both at the FastAPI middleware layer and in `vercel.json`: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy-Report-Only`.
+  - Defence-in-depth headers applied both at the FastAPI middleware layer and in `vercel.json`: `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy` (or `Content-Security-Policy-Report-Only` in report-only environments).
 - **Container & CI Hygiene**:
   - The Docker image executes as non-root `appuser` (UID `10001`).
   - CI enforces strict `black`, `isort`, `flake8`, `pytest`, and `bandit -ll` gates with zero `|| true` bypasses.
