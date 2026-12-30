@@ -1057,7 +1057,7 @@ def build_vercel_ai_sdk_snippet(
         f"// Synthesized AI Compound: {compound_name} ({formula})\n"
         "// Requires AI_GATEWAY_API_KEY (or Vercel OIDC) in environment\n"
         "const { text } = await generateText({\n"
-        '  model: "google/gemini-2.5-flash",\n'
+        '  model: "google/gemini-3.8-flash",\n'
         f'  system: "{CATALOG_METADATA["call_number"]} · Compound: {compound_name} [{formula}]",\n'
         f'  prompt: "{goal}",\n'
         "});\n"
