@@ -60,6 +60,23 @@ def _http_request(
         return err.code, resp_headers, text
 
 
+def _missing_security_headers(headers: Dict[str, str]) -> List[str]:
+    """Return missing baseline security headers (accepts enforcing or report-only CSP)."""
+    required_headers = [
+        "x-content-type-options",
+        "x-frame-options",
+        "referrer-policy",
+        "permissions-policy",
+    ]
+    missing = [h for h in required_headers if h not in headers]
+    if (
+        "content-security-policy" not in headers
+        and "content-security-policy-report-only" not in headers
+    ):
+        missing.append("content-security-policy")
+    return missing
+
+
 def run_smoke_suite(base_url: str, timeout: float = 15.0) -> List[CheckResult]:
     """Execute end-to-end production readiness and security invariants."""
     root = _validate_url(base_url)
@@ -67,14 +84,7 @@ def run_smoke_suite(base_url: str, timeout: float = 15.0) -> List[CheckResult]:
 
     # 1. Homepage HTML + security headers + JSON-LD + caching
     code, headers, body = _http_request(f"{root}/", timeout=timeout)
-    required_headers = [
-        "x-content-type-options",
-        "x-frame-options",
-        "referrer-policy",
-        "permissions-policy",
-        "content-security-policy-report-only",
-    ]
-    missing_hdrs = [h for h in required_headers if h not in headers]
+    missing_hdrs = _missing_security_headers(headers)
     home_ok = (
         code == 200
         and "ejesse.com" in body
