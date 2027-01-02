@@ -176,6 +176,7 @@
         </ul>
       </nav>
       <div class="header-actions">
+        <button id="smart-features-open-btn" type="button" class="btn btn-sm" aria-label="Manage Workspace Smart Features and privacy controls">Smart Features</button>
         <button id="theme-toggle-btn" type="button" class="btn btn-sm" aria-label="Switch color theme">Theme</button>
         <a href="#consult" class="btn btn-primary btn-sm">Start Consultation</a>
       </div>
@@ -581,6 +582,14 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
             </div>
             <p class="endpoint-desc">Read-only release provenance and rollback ledger used by post-deploy smoke checks and instant rollback tooling.</p>
           </article>
+
+          <article class="endpoint-card">
+            <div class="endpoint-line">
+              <span class="method">GET</span>
+              <span class="endpoint-path">/api/v1/smart-features/policy</span>
+            </div>
+            <p class="endpoint-desc">3-tier Google Workspace smart-feature controls, regional opt-in defaults (EEA/UK/CH/JP), legal bases, and capability preflight (<code>/profile</code>, <code>/evaluate</code>).</p>
+          </article>
         </div>
       </div>
     </section>
@@ -664,6 +673,85 @@ curl -s -X POST "https://ejesse.com/api/prompts/meta.gem-arch-001/render" \
         </div>
         <pre class="template-pre" role="region" aria-labelledby="output-heading" tabindex="0"><code id="template-output"></code></pre>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Google Workspace Smart Features & Privacy Controls -->
+  <dialog id="smart-features-modal" class="prompt-dialog sf-dialog" closedby="any" aria-labelledby="sf-modal-title">
+    <div class="modal-header">
+      <div>
+        <h1 id="sf-modal-title" class="modal-title">Smart Features &amp; Privacy Controls</h1>
+        <div id="sf-modal-meta" class="modal-meta">3 independent Google Workspace &amp; juicedUP data controls</div>
+      </div>
+      <div class="modal-header-actions">
+        <button id="sf-close-btn" type="button" class="btn btn-sm" aria-label="Close smart features settings">Close</button>
+      </div>
+    </div>
+    <div class="sf-modal-body">
+      <div class="sf-context-row">
+        <div class="var-field">
+          <label for="sf-region-select">Region (Default Policy)</label>
+          <select id="sf-region-select" class="select-control">
+            <option value="US">United States (Default ON)</option>
+            <option value="DE">Germany / EEA (Default OFF — Opt-in)</option>
+            <option value="GB">United Kingdom (Default OFF — Opt-in)</option>
+            <option value="CH">Switzerland (Default OFF — Opt-in)</option>
+            <option value="JP">Japan (Default OFF — Opt-in)</option>
+          </select>
+        </div>
+        <div class="var-field">
+          <label for="sf-account-select">Account Type</label>
+          <select id="sf-account-select" class="select-control">
+            <option value="personal">Personal Google Account</option>
+            <option value="work_or_school">Work or School Account</option>
+          </select>
+        </div>
+      </div>
+
+      <p id="sf-region-banner" class="sf-banner" role="status" aria-live="polite"></p>
+
+      <div class="sf-toggle-list">
+        <label class="sf-toggle-card" for="sf-toggle-gcm">
+          <div class="sf-toggle-copy">
+            <strong>Smart features in Gmail, Chat, and Meet</strong>
+            <span>Controls Gmail, Chat, and Meet data for Smart Compose and summary cards.</span>
+          </div>
+          <input id="sf-toggle-gcm" type="checkbox" switch />
+        </label>
+
+        <label class="sf-toggle-card" for="sf-toggle-ws">
+          <div class="sf-toggle-copy">
+            <strong>Smart features in Google Workspace</strong>
+            <span>Independent cross-Workspace control: Calendar events from Gmail, Meet/Voice summaries, and Gemini referencing Drive.</span>
+          </div>
+          <input id="sf-toggle-ws" type="checkbox" switch />
+        </label>
+
+        <label class="sf-toggle-card" for="sf-toggle-other">
+          <div class="sf-toggle-copy">
+            <strong>Smart features in other Google products</strong>
+            <span>Maps reservations &amp; Wallet passes (personal accounts only; subject to Web &amp; App Activity and EU DMA linked services).</span>
+          </div>
+          <input id="sf-toggle-other" type="checkbox" switch />
+        </label>
+      </div>
+
+      <div class="sf-actions-row">
+        <button id="sf-save-btn" type="button" class="btn btn-primary btn-sm">Save Settings</button>
+        <button id="sf-reset-btn" type="button" class="btn btn-sm">Apply Regional Defaults</button>
+        <button id="sf-revoke-btn" type="button" class="btn btn-sm">Revoke All Consent</button>
+      </div>
+
+      <div class="sf-capabilities-wrap">
+        <h2 class="sf-subheading">Active Capability Gates (<span id="sf-cap-summary">0/8</span>)</h2>
+        <ul id="sf-cap-list" class="sf-cap-list"></ul>
+      </div>
+
+      <details class="sf-legal-details">
+        <summary>Legal bases &amp; data lifecycle (EEA / UK / Switzerland)</summary>
+        <p><strong>Consent:</strong> Each of the 3 controls operates independently and can be revoked at any time. Turning off a setting or deleting Workspace Content &amp; Activity immediately stops future smart-feature processing and improvement use (previously derived learnings may persist).</p>
+        <p><strong>Legitimate interests:</strong> When enabled, Workspace Content &amp; Activity may be processed with privacy safeguards to maintain, improve, and research smart features.</p>
+      </details>
     </div>
   </dialog>
 

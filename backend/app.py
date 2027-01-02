@@ -624,6 +624,7 @@ async def llms_txt():
         f"- [Prompt Catalog Stats JSON]({CANONICAL_ORIGIN}/api/prompts/stats)\n"
         f"- [AI Periodic Table MCP Manifest]({CANONICAL_ORIGIN}/api/v1/mcp/periodic-table-ai)\n"
         f"- [Console Telemetry & GCP Dry-Run State]({CANONICAL_ORIGIN}/api/v1/console/state)\n"
+        f"- [Google Workspace Smart Features & Privacy Controls Policy]({CANONICAL_ORIGIN}/api/v1/smart-features/policy)\n"
         "- [Master Prompt Library Workbench](https://prompts.ejesse.com/)\n"
         "- [Open-Core Starter (mpl-starter)](https://github.com/hockhocking/mpl-starter)\n"
     )
@@ -741,6 +742,15 @@ try:
     app.include_router(ecosystem_console_router)
 except ImportError as e:
     print(f"Warning: Could not import ecosystem_console router: {e}")
+
+try:
+    try:
+        from backend.routes.smart_features import router as smart_features_router
+    except ImportError:
+        from routes.smart_features import router as smart_features_router
+    app.include_router(smart_features_router)
+except ImportError as e:
+    print(f"Warning: Could not import smart_features router: {e}")
 
 
 if __name__ == "__main__":

@@ -334,6 +334,13 @@ async def get_console_state(request: Request) -> Dict[str, Any]:
             "elements_17": 17,
         },
         "integrations": _integration_readiness(authed),
+        "smart_features_governance": {
+            "status": "ACTIVE",
+            "mode": "granular_opt_in_enforced",
+            "tiers": 3,
+            "default_off_regions": ["EEA", "UK", "CH", "JP"],
+            "policy_endpoint": "/api/v1/smart-features/policy",
+        },
         "snapshots": list(reversed(_AIRGAP_SNAPSHOTS)),
     }
 

@@ -1557,3 +1557,167 @@ dialog::backdrop {
     transform: rotateX(-20deg) rotateY(32deg);
   }
 }
+
+/* Google Workspace Smart Features & Privacy Controls Modal */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.sf-dialog {
+  max-width: 720px;
+}
+
+.sf-modal-body {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sf-context-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sf-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.sf-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sf-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.sf-toggle-card:hover {
+  background: var(--surface-hover);
+}
+
+.sf-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sf-toggle-copy strong {
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.sf-toggle-copy span {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.sf-toggle-card input[type="checkbox"][switch] {
+  accent-color: var(--accent);
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.sf-toggle-card input[type="checkbox"][switch]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.sf-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sf-subheading {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.sf-cap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.sf-cap-item {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.8rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-cap-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.sf-cap-badge.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sf-cap-badge.is-off {
+  background: var(--surface-hover);
+  color: var(--ink-muted);
+}
+
+.sf-legal-details {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.sf-legal-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sf-legal-details p {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 640px) {
+  .sf-context-row {
+    grid-template-columns: 1fr;
+  }
+}
+
