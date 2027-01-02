@@ -500,6 +500,53 @@ async def periodic_table_ai_page(request: Request):
     return response
 
 
+@app.get("/trap-workflow", response_class=HTMLResponse)
+@app.head("/trap-workflow", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/trap", response_class=HTMLResponse, include_in_schema=False)
+@app.head("/trap", response_class=HTMLResponse, include_in_schema=False)
+async def trap_workflow_page(request: Request):
+    """Serve the JUICED UP Ω Event-Driven TRAP Workflow Control Plane UI."""
+    try:
+        from backend.data.trap_workflow import TRAP_SCAN_PRESETS
+    except ImportError:
+        from data.trap_workflow import TRAP_SCAN_PRESETS
+
+    release = _load_release_metadata()
+    overview = _load_catalog_overview()
+    cards_overview = _load_cards_overview()
+    last_modified = _iso_date(release.get("updated_at", ""))
+    gcp_hint = os.getenv("GCP_PROJECT_ID", "").strip() or "juicedup-prod"
+    is_trap_alias = request.url.path == "/trap"
+    robots_meta = (
+        "noindex, follow"
+        if is_trap_alias
+        else "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    )
+    response = templates.TemplateResponse(
+        request=request,
+        name="trap_workflow.html",
+        context={
+            "release": release,
+            "overview": overview,
+            "cards_overview": cards_overview,
+            "trap_presets": TRAP_SCAN_PRESETS,
+            "gcp_project_hint": gcp_hint,
+            "last_modified": last_modified,
+            "google_site_verification": _get_google_site_verification(),
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
+            "robots_meta": robots_meta,
+        },
+    )
+    response.headers["Cache-Control"] = (
+        "public, max-age=120, s-maxage=86400, stale-while-revalidate=604800"
+    )
+    response.headers["Link"] = f'<{CANONICAL_ORIGIN}/trap-workflow>; rel="canonical"'
+    response.headers["Content-Language"] = "en"
+    if is_trap_alias:
+        response.headers["X-Robots-Tag"] = "noindex, follow"
+    return response
+
+
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
 async def favicon():
     """Serve an inline SVG favicon to avoid browser 404 errors."""
@@ -593,6 +640,11 @@ async def sitemap_xml():
         f"    <lastmod>{home_lastmod}</lastmod>\n"
         "    <priority>0.85</priority>\n"
         "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{CANONICAL_ORIGIN}/trap-workflow</loc>\n"
+        f"    <lastmod>{home_lastmod}</lastmod>\n"
+        "    <priority>0.85</priority>\n"
+        "  </url>\n"
         "</urlset>\n"
     )
     return Response(
@@ -617,6 +669,7 @@ async def llms_txt():
         f"- [Home & Master Prompt Library ({overview['prompt_count']} governed prompts)]"
         f"({CANONICAL_ORIGIN}/)\n"
         f"- [72-Element AI Periodic Table & CubeUI Console]({CANONICAL_ORIGIN}/periodic-table-ai)\n"
+        f"- [JUICED UP Ω Event-Driven TRAP Workflow]({CANONICAL_ORIGIN}/trap-workflow)\n"
         f"- [HustleHack {cards_overview['card_count']}-Card Database & Stack Engine]"
         f"({CANONICAL_ORIGIN}/cards)\n"
         "\n"
@@ -624,6 +677,7 @@ async def llms_txt():
         f"- [Prompt Catalog Stats JSON]({CANONICAL_ORIGIN}/api/prompts/stats)\n"
         f"- [AI Periodic Table MCP Manifest]({CANONICAL_ORIGIN}/api/v1/mcp/periodic-table-ai)\n"
         f"- [Console Telemetry & GCP Dry-Run State]({CANONICAL_ORIGIN}/api/v1/console/state)\n"
+        f"- [TRAP Workflow State & Execution API]({CANONICAL_ORIGIN}/api/v1/trap/state)\n"
         "- [Master Prompt Library Workbench](https://prompts.ejesse.com/)\n"
         "- [Open-Core Starter (mpl-starter)](https://github.com/hockhocking/mpl-starter)\n"
     )
@@ -741,6 +795,15 @@ try:
     app.include_router(ecosystem_console_router)
 except ImportError as e:
     print(f"Warning: Could not import ecosystem_console router: {e}")
+
+try:
+    try:
+        from backend.routes.trap_workflow import router as trap_workflow_router
+    except ImportError:
+        from routes.trap_workflow import router as trap_workflow_router
+    app.include_router(trap_workflow_router)
+except ImportError as e:
+    print(f"Warning: Could not import trap_workflow router: {e}")
 
 
 if __name__ == "__main__":
