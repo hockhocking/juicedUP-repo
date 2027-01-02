@@ -928,4 +928,183 @@
       }
     });
   }
+
+  // --- Google Workspace Smart Features & Privacy Controls Modal ---
+  const sfOpenBtn = document.getElementById("smart-features-open-btn");
+  const sfModal = document.getElementById("smart-features-modal");
+  const sfCloseBtn = document.getElementById("sf-close-btn");
+  const sfRegion = document.getElementById("sf-region-select");
+  const sfAccount = document.getElementById("sf-account-select");
+  const sfBanner = document.getElementById("sf-region-banner");
+  const sfToggleGcm = document.getElementById("sf-toggle-gcm");
+  const sfToggleWs = document.getElementById("sf-toggle-ws");
+  const sfToggleOther = document.getElementById("sf-toggle-other");
+  const sfSaveBtn = document.getElementById("sf-save-btn");
+  const sfResetBtn = document.getElementById("sf-reset-btn");
+  const sfRevokeBtn = document.getElementById("sf-revoke-btn");
+  const sfCapSummary = document.getElementById("sf-cap-summary");
+  const sfCapList = document.getElementById("sf-cap-list");
+  const SF_PROFILE_ID = "web-portal";
+
+  function renderSmartFeaturesProfile(data) {
+    if (!data) return;
+    if (sfRegion && data.region) sfRegion.value = data.region;
+    if (sfAccount && data.account_type) sfAccount.value = data.account_type;
+    const s = data.settings || {};
+    if (sfToggleGcm) sfToggleGcm.checked = Boolean(s.gmail_chat_meet);
+    if (sfToggleWs) sfToggleWs.checked = Boolean(s.google_workspace);
+    if (sfToggleOther) sfToggleOther.checked = Boolean(s.other_google_products);
+
+    if (sfBanner) {
+      const optNote = data.opt_in_required_by_default
+        ? `Region ${data.region}: Smart features default to OFF (explicit opt-in required).`
+        : `Region ${data.region}: Smart features default to ON and can be toggled independently.`;
+      const dmaNote = data.dma_controls_applicable
+        ? " EU DMA linked-services controls apply to other Google products."
+        : "";
+      sfBanner.textContent = `${optNote}${dmaNote} Notice: ${data.privacy_notice || "Google Privacy Policy"}.`;
+    }
+
+    const summary = data.capability_summary || { allowed: 0, total: 0 };
+    if (sfCapSummary) {
+      sfCapSummary.textContent = `${summary.allowed}/${summary.total}`;
+    }
+    if (sfCapList) {
+      const caps = Array.isArray(data.capabilities) ? data.capabilities : [];
+      sfCapList.innerHTML = caps
+        .map((cap) => {
+          const badgeCls = cap.allowed ? "is-on" : "is-off";
+          const badgeText = cap.allowed ? "ON" : "GATED";
+          return `<li class="sf-cap-item"><span>${escapeHtml(cap.label)}</span><span class="sf-cap-badge ${badgeCls}">${badgeText}</span></li>`;
+        })
+        .join("");
+    }
+  }
+
+  async function loadSmartFeaturesProfile(region, accountType) {
+    const params = new URLSearchParams({ profile_id: SF_PROFILE_ID });
+    if (region) params.set("region", region);
+    if (accountType) params.set("account_type", accountType);
+    const res = await fetch(`/api/v1/smart-features/profile?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderSmartFeaturesProfile(data);
+    return data;
+  }
+
+  async function mutateSmartFeaturesProfile(payload, toastMsg) {
+    const res = await fetch("/api/v1/smart-features/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile_id: SF_PROFILE_ID, ...payload }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    renderSmartFeaturesProfile(data);
+    showToast(toastMsg);
+    return data;
+  }
+
+  if (sfModal && !("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (e, dlg) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    sfModal.addEventListener("pointerdown", (e) => {
+      pressedOutside = isOutside(e, sfModal);
+    });
+    sfModal.addEventListener("pointerup", (e) => {
+      if (pressedOutside && isOutside(e, sfModal)) sfModal.close();
+    });
+  }
+
+  if (sfOpenBtn && sfModal) {
+    sfOpenBtn.addEventListener("click", async () => {
+      sfModal.showModal();
+      try {
+        await loadSmartFeaturesProfile();
+      } catch (err) {
+        showToast(`Could not load Smart Features: ${err.message || err}`);
+      }
+    });
+  }
+
+  if (sfCloseBtn && sfModal) {
+    sfCloseBtn.addEventListener("click", () => sfModal.close());
+  }
+
+  if (sfRegion) {
+    sfRegion.addEventListener("change", () => {
+      loadSmartFeaturesProfile(sfRegion.value, sfAccount ? sfAccount.value : "personal").catch(() => {});
+    });
+  }
+
+  if (sfAccount) {
+    sfAccount.addEventListener("change", () => {
+      loadSmartFeaturesProfile(sfRegion ? sfRegion.value : "US", sfAccount.value).catch(() => {});
+    });
+  }
+
+  if (sfSaveBtn) {
+    sfSaveBtn.addEventListener("click", async () => {
+      sfSaveBtn.disabled = true;
+      try {
+        await mutateSmartFeaturesProfile(
+          {
+            region: sfRegion ? sfRegion.value : "US",
+            account_type: sfAccount ? sfAccount.value : "personal",
+            gmail_chat_meet: sfToggleGcm ? sfToggleGcm.checked : false,
+            google_workspace: sfToggleWs ? sfToggleWs.checked : false,
+            other_google_products: sfToggleOther ? sfToggleOther.checked : false,
+          },
+          "Smart Features settings saved."
+        );
+      } catch (err) {
+        showToast(`Save failed: ${err.message || err}`);
+      } finally {
+        sfSaveBtn.disabled = false;
+      }
+    });
+  }
+
+  if (sfResetBtn) {
+    sfResetBtn.addEventListener("click", async () => {
+      sfResetBtn.disabled = true;
+      try {
+        await mutateSmartFeaturesProfile(
+          {
+            region: sfRegion ? sfRegion.value : "US",
+            account_type: sfAccount ? sfAccount.value : "personal",
+            reset_to_regional_defaults: true,
+          },
+          "Regional defaults applied."
+        );
+      } catch (err) {
+        showToast(`Reset failed: ${err.message || err}`);
+      } finally {
+        sfResetBtn.disabled = false;
+      }
+    });
+  }
+
+  if (sfRevokeBtn) {
+    sfRevokeBtn.addEventListener("click", async () => {
+      sfRevokeBtn.disabled = true;
+      try {
+        await mutateSmartFeaturesProfile(
+          {
+            region: sfRegion ? sfRegion.value : "US",
+            account_type: sfAccount ? sfAccount.value : "personal",
+            revoke_all: true,
+          },
+          "All Smart Features consent revoked."
+        );
+      } catch (err) {
+        showToast(`Revoke failed: ${err.message || err}`);
+      } finally {
+        sfRevokeBtn.disabled = false;
+      }
+    });
+  }
 })();

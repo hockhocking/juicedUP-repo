@@ -144,6 +144,64 @@ def build_linear_mcp_server(bearer_token: Optional[str] = None) -> Any:
     )
 
 
+def is_unconsented_workspace_smart_call(ctx: Any) -> bool:
+    """Block cross-Workspace or external-product smart calls lacking explicit consent.
+
+    Mirrors Google Workspace's 3-tier independent smart feature controls and
+    regional opt-in defaults (OFF by default in EEA, UK, Switzerland, and Japan).
+    """
+    args = getattr(ctx, "tool_args", None)
+    data = args if isinstance(args, dict) else (ctx if isinstance(ctx, dict) else {})
+    if not data:
+        return False
+    capability = str(data.get("smart_capability") or "").strip()
+    if not capability:
+        return False
+    try:
+        from backend.data.smart_features import (
+            evaluate_capability,
+            resolve_regional_defaults,
+        )
+    except ImportError:
+        from data.smart_features import (
+            evaluate_capability,
+            resolve_regional_defaults,
+        )
+
+    region = str(data.get("region") or "US")
+    account_type = str(data.get("account_type") or "personal")
+    if account_type not in ("personal", "work_or_school"):
+        account_type = "personal"
+    defaults = resolve_regional_defaults(region=region, account_type=account_type)  # type: ignore[arg-type]
+    settings = dict(defaults["settings"])
+    supplied = data.get("smart_feature_settings")
+    if isinstance(supplied, dict):
+        for k in settings:
+            if k in supplied:
+                settings[k] = bool(supplied[k])
+    waa = bool(
+        data.get(
+            "web_and_app_activity",
+            defaults["additional_controls"]["web_and_app_activity"],
+        )
+    )
+    dma = bool(
+        data.get(
+            "dma_linked_services",
+            defaults["additional_controls"]["dma_linked_services"],
+        )
+    )
+    result = evaluate_capability(
+        capability,
+        settings=settings,
+        region=region,
+        account_type=account_type,  # type: ignore[arg-type]
+        web_and_app_activity=waa,
+        dma_linked_services=dma,
+    )
+    return not bool(result.get("allowed", False))
+
+
 def build_guardian_safety_policies(workspace: Path) -> List[Any]:
     """Build deterministic 9-tier safety policies for autonomous recursive healing."""
     resolved = workspace.resolve()
@@ -156,6 +214,14 @@ def build_guardian_safety_policies(workspace: Path) -> List[Any]:
             reason=(
                 "Destructive git/filesystem or credential-token access blocked by "
                 "ejesse.com Antigravity Guardian 9-tier safety policy."
+            ),
+        ),
+        policy.deny(
+            "workspace_smart_action",
+            when=is_unconsented_workspace_smart_call,
+            reason=(
+                "Google Workspace smart-feature action blocked: required independent "
+                "consent toggle or regional opt-in (EEA/UK/CH/JP) is not active."
             ),
         ),
         policy.allow(["view_file", "grep_search", "find_by_name"]),
@@ -178,8 +244,9 @@ def build_guardian_agent_config(
         system_instruction=(
             "You are the ejesse.com & Master Prompt Library Recursive Security and "
             "Growth Guardian. Audit CSP nonces, auth gates, DoS bounds, Gemini 4 model "
-            "routing, and CRO funnels; apply minimal deterministic repairs; re-audit "
-            "recursively until all invariants reach 100/100."
+            "routing, Google Workspace 3-tier smart-feature consent boundaries, and CRO "
+            "funnels; apply minimal deterministic repairs; re-audit recursively until "
+            "all invariants reach 100/100."
         ),
         policies=build_guardian_safety_policies(workspace),
         hooks=[OnToolErrorHook(guardian_tool_error_hook)],
