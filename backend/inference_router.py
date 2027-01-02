@@ -272,8 +272,8 @@ class RouterIndex:
         def pct(p: float) -> float:
             if not latencies:
                 return 0.0
-            return round(latencies[min(len(latencies) - 1,
-                                        int(p * len(latencies)))], 3)
+            idx = min(len(latencies) - 1, int(p * len(latencies)))
+            return round(latencies[idx], 3)
 
         return {
             "catalog_prompts": len(self.prompts),
