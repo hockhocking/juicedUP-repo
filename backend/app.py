@@ -546,6 +546,7 @@ async def hustlehack_cards_page(request: Request):
             "featured_cards": _load_featured_cards(12),
             "last_modified": last_modified,
             "google_site_verification": _get_google_site_verification(),
+            "csp_nonce": getattr(request.state, "csp_nonce", ""),
         },
     )
     response.headers["Cache-Control"] = (
@@ -588,6 +589,12 @@ async def periodic_table_ai_page(request: Request):
     last_modified = _iso_date(release.get("updated_at", ""))
     upstream_url = os.getenv("MAYPO_FASTMCP_URL", "").strip()
     gemini_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
+    is_console_alias = request.url.path == "/console"
+    robots_meta = (
+        "noindex, follow"
+        if is_console_alias
+        else "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    )
     catalog = {
         "metadata": CATALOG_METADATA,
         "catalog_sha256": compute_catalog_sha256(),
@@ -616,6 +623,7 @@ async def periodic_table_ai_page(request: Request):
             "last_modified": last_modified,
             "google_site_verification": _get_google_site_verification(),
             "csp_nonce": getattr(request.state, "csp_nonce", ""),
+            "robots_meta": robots_meta,
         },
     )
     response.headers["Cache-Control"] = (
@@ -625,6 +633,8 @@ async def periodic_table_ai_page(request: Request):
         f'<{CANONICAL_ORIGIN}/periodic-table-ai>; rel="canonical"'
     )
     response.headers["Content-Language"] = "en"
+    if is_console_alias:
+        response.headers["X-Robots-Tag"] = "noindex, follow"
     return response
 
 
@@ -802,6 +812,37 @@ async def sitemap_xml():
     return Response(
         content=xml,
         media_type="application/xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"},
+    )
+
+
+@app.api_route("/llms.txt", methods=["GET", "HEAD"], include_in_schema=False)
+async def llms_txt():
+    """Serve concise AI-crawler discovery index for ejesse.com and ecosystem surfaces."""
+    overview = _load_catalog_overview()
+    cards_overview = _load_cards_overview()
+    body = (
+        "# ejesse.com — Master Prompt Library & AI Systems Consulting\n"
+        "\n"
+        "> Canonical portal, 72-Element AI Periodic Table Console, HustleHack "
+        f"{cards_overview['card_count']}-Card Database, and FastAPI REST API by Jesse Campbell.\n"
+        "\n"
+        "## Primary Pages\n"
+        f"- [Home & Master Prompt Library ({overview['prompt_count']} governed prompts)]"
+        f"({CANONICAL_ORIGIN}/)\n"
+        f"- [72-Element AI Periodic Table & CubeUI Console]({CANONICAL_ORIGIN}/periodic-table-ai)\n"
+        f"- [HustleHack {cards_overview['card_count']}-Card Database & Stack Engine]"
+        f"({CANONICAL_ORIGIN}/cards)\n"
+        "\n"
+        "## Ecosystem & Machine-Readable Endpoints\n"
+        f"- [Prompt Catalog Stats JSON]({CANONICAL_ORIGIN}/api/prompts/stats)\n"
+        f"- [AI Periodic Table MCP Manifest]({CANONICAL_ORIGIN}/api/v1/mcp/periodic-table-ai)\n"
+        f"- [Console Telemetry & GCP Dry-Run State]({CANONICAL_ORIGIN}/api/v1/console/state)\n"
+        "- [Master Prompt Library Workbench](https://prompts.ejesse.com/)\n"
+        "- [Open-Core Starter (mpl-starter)](https://github.com/hockhocking/mpl-starter)\n"
+    )
+    return PlainTextResponse(
+        content=body,
         headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"},
     )
 

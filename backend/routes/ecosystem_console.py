@@ -311,10 +311,15 @@ async def get_console_state(request: Request) -> Dict[str, Any]:
     summary_72 = compute_ptoai72_summary()
     authed = _is_sync_authed(request)
     current_rel = _load_json_dict(RELEASE_CURRENT_PATH)
+    gcp_project = os.getenv("GCP_PROJECT_ID", "").strip() or None
+    gcp_location = os.getenv("GCP_LOCATION", "global").strip() or "global"
 
     return {
         "status": "ONLINE",
         "release": current_rel,
+        "gcp_project_id": gcp_project,
+        "gcp_default_project_hint": "juicedup-prod",
+        "gcp_location": gcp_location,
         "reactors": GEMINI_ELEMENT_REACTORS,
         "allotropes": CARBON_ALLOTROPES,
         "omega_units": OMEGA_CORE_UNITS,

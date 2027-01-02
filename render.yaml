@@ -18,3 +18,7 @@ services:
         value: "true"
       - key: CHAT_RATE_LIMIT_PER_MINUTE
         value: "20"
+      - key: GCP_PROJECT_ID
+        value: juicedup-prod
+      - key: GCP_LOCATION
+        value: global

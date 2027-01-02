@@ -100,6 +100,7 @@ def test_cards_page_google_search_protocol_metadata():
 
     html = res.text
     assert '<link rel="canonical" href="https://ejesse.com/cards" />' in html
+    assert 'nonce=""' not in html
     assert (
         'property="og:image" content="https://ejesse.com/static/og-cards.png"' in html
     )
@@ -117,12 +118,27 @@ def test_cards_page_google_search_protocol_metadata():
     assert len(graph["BreadcrumbList"]["itemListElement"]) == 2
 
 
+def test_console_alias_canonicalized_and_llms_txt():
+    res = client.get("/console")
+    assert res.status_code == 200
+    headers = {k.lower(): v for k, v in res.headers.items()}
+    assert headers["link"] == '<https://ejesse.com/periodic-table-ai>; rel="canonical"'
+    assert headers.get("x-robots-tag") == "noindex, follow"
+    assert '<meta name="robots" content="noindex, follow" />' in res.text
+
+    llms = client.get("/llms.txt")
+    assert llms.status_code == 200
+    assert "https://ejesse.com/periodic-table-ai" in llms.text
+    assert "https://prompts.ejesse.com/" in llms.text
+
+
 def test_head_requests_and_crawl_hygiene():
     for path in (
         "/",
         "/cards",
         "/robots.txt",
         "/sitemap.xml",
+        "/llms.txt",
         "/favicon.ico",
         "/site.webmanifest",
         "/ads.txt",

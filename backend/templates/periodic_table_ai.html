@@ -17,7 +17,7 @@
   </script>
   <title>ejesse Master Prompt Library Console · 72-Element AI Periodic Table (03.GENAI / BIB-710.PT72)</title>
   <meta name="description" content="Interactive 3D CubeUI Reactor & 72-Element Periodic Table of AI Console for ejesse.com, juicedUP, and HustleHack — with 6 Gemini Element Models, One-Button Tri-Layer Sync, and Dual-Layer Rollback." />
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="robots" content="{{ robots_meta | default('index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1') }}" />
   {% if google_site_verification %}
   <meta name="google-site-verification" content="{{ google_site_verification }}" />
   {% endif %}
@@ -36,6 +36,7 @@
   <meta name="twitter:title" content="ejesse Master Prompt Library Console · 72-Element AI Periodic Table" />
   <meta name="twitter:description" content="Interactive 3D CubeUI Reactor, 72-Element PTOAI, Tri-Layer Sync (HH/jU/ejesse.com), and Dual-Layer Rollback." />
   <meta name="twitter:image" content="https://ejesse.com/static/og-image.png" />
+  <meta name="twitter:image:alt" content="ejesse Master Prompt Library Console and 3D CubeUI Reactor" />
   <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
   <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" sizes="180x180" />
@@ -62,6 +63,22 @@
           "url": "https://ejesse.com/static/og-image.png",
           "width": 1200,
           "height": 630
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://ejesse.com/periodic-table-ai#app",
+        "name": "ejesse 72-Element AI Periodic Table & CubeUI Console",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://ejesse.com/periodic-table-ai",
+        "softwareVersion": "{{ release.version }}",
+        "license": "https://github.com/juicedUPDev/juicedUP-repo/blob/main/LICENSE",
+        "author": { "@id": "https://ejesse.com/#person" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
         }
       },
       {

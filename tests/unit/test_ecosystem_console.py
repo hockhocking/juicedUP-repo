@@ -53,11 +53,15 @@ def test_ptoai_72_dataset_invariants():
     assert "€" not in joined
 
 
-def test_console_state_endpoint():
+def test_console_state_endpoint(monkeypatch):
+    monkeypatch.delenv("GCP_PROJECT_ID", raising=False)
     res = client.get("/api/v1/console/state")
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ONLINE"
+    assert body["gcp_project_id"] is None
+    assert body["gcp_default_project_hint"] == "juicedup-prod"
+    assert body["gcp_location"] == "global"
     assert len(body["elements_72"]) == 72
     assert len(body["reactors"]) == 6
     assert body["trilayer_counts"]["elements_72"] == 72
@@ -65,6 +69,11 @@ def test_console_state_endpoint():
     assert len(body["integrations"]) == 7
     gcp = next(i for i in body["integrations"] if i["id"] == "gcp_agent_platform")
     assert gcp["mode"] == "TIER_R_DRY_RUN"
+
+    monkeypatch.setenv("GCP_PROJECT_ID", "juicedup-prod")
+    configured = client.get("/api/v1/console/state").json()
+    assert configured["gcp_project_id"] == "juicedup-prod"
+    assert configured["gcp_default_project_hint"] == "juicedup-prod"
 
 
 def test_reality_model_hh050_gate_and_trinity_bounds(monkeypatch):
